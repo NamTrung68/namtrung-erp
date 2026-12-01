@@ -19,6 +19,7 @@ import { FileBadge, HdFilesSection, UploadHdPdf, type HdF } from './HdFiles';
 import { BulkInvoices, PricePick, VatBadge, srcTxt } from './Bulk';
 import { downloadMau } from '../../lib/mau';
 import { MisaBox, MisaTag } from './MisaRun';
+import { SaleFixModal } from './SaleFix';
 
 export const OST: Record<string, [string, string]> = {
   soan: ['Sale đang soạn', 'slate'], cho_duyet_gia: ['Chờ duyệt giá', 'red'], cho_nhap: ['Đã gửi — chờ export', 'amber'], da_nhap: ['Có nháp — chờ sale duyệt', 'blue'],
@@ -549,7 +550,7 @@ export async function exportMisaFile(ids: string[] | null, personName: (id: stri
 }
 
 export function InvoiceDetail({ id, acc, onClose, onChanged }: { id: string; acc: boolean; onClose: () => void; onChanged: () => void }) {
-  const a = useApp(); const { busy, run } = useAction(); const [edit, setEdit] = useState(false); const [msg, setMsg] = useState('');
+  const a = useApp(); const { busy, run } = useAction(); const [edit, setEdit] = useState(false); const [msg, setMsg] = useState(''); const [fixSale, setFixSale] = useState(false);
   const { data: v, loading: vLoading, reload } = useLoad(() => db.from<any>('out_invoices').select(INV_SEL).eq('id', id).maybeSingle(), [id]);
   const { data: ev, reload: rev } = useLoad(() => db.from<any[]>('out_events').select('*').eq('invoice_id', id).order('at'), [id]);
   const { data: files, reload: rf } = useLoad(() => db.rpc<HdF[]>('out_files_list', { p_invoice: id }), [id]);
@@ -573,6 +574,7 @@ export function InvoiceDetail({ id, acc, onClose, onChanged }: { id: string; acc
   return <Modal open onClose={onClose} size="xl" title={<span>{v.code}{v.version > 1 ? ` · v${v.version}` : ''} · <OBadge s={s} />{v.misa_at && s === 'cho_nhap' ? <span className="ml-1 text-xs font-normal text-amber-700">đã export {fmtDateTime(v.misa_at)}</span> : null}</span>} footer={<>
     {s === 'soan' && <Button onClick={preview}>🖨 Xem trước phiếu</Button>}
     {canEdit && <Button onClick={() => setEdit(true)}>✎ Sửa</Button>}
+    {a.isAdmin && s !== 'huy' && <Button onClick={() => setFixSale(true)} title="Admin / BGĐ: đổi sale gắn sai cho các đơn của phiếu (Bản 65)">👤 Đổi sale</Button>}
     {!acc && mine && s === 'soan' && <Button variant="primary" loading={busy} onClick={() => go('cho_nhap', 'Gửi kế toán xuất nháp?')}>Gửi kế toán</Button>}
     {s === 'cho_duyet_gia' && approver && <Button variant="primary" loading={busy} onClick={approve}>✓ Duyệt giá</Button>}
     {mine && s === 'tra_sua' && <Button loading={busy} onClick={() => go('cho_nhap', 'Gửi lại kế toán (không đổi nội dung) — ghi kế toán cần sửa gì trên MISA', true)}>Gửi lại kế toán</Button>}
@@ -602,12 +604,13 @@ export function InvoiceDetail({ id, acc, onClose, onChanged }: { id: string; acc
         <Td className="text-right text-xs text-ink-500"><Money v={l.out_items?.dg_nhap} /></Td><Td className="text-xs">{vatTxt(l.vat ?? l.out_items?.vat)}</Td><Td className="text-right"><Money v={Math.round(l.sl * l.don_gia)} /></Td></tr>)}</Table></div>
     <div className="mt-4"><div className="mb-1 text-xs font-bold uppercase text-ink-400">Trao đổi · nhật ký</div>
       <div className="max-h-48 space-y-1 overflow-auto">{(ev || []).map(e => <div key={e.id} className={cx('rounded-lg px-3 py-1.5 text-sm', e.action === 'comment' ? 'bg-brand-50' : 'bg-ink-50 text-xs text-ink-600')}>
-        <b>{a.personName(e.actor)}</b> · <span className="text-xs text-ink-500">{fmtDateTime(e.at)}</span> · {e.action === 'comment' ? '' : e.action === 'status' ? `${OST[e.data?.from]?.[0] || e.data?.from} → ${OST[e.data?.to]?.[0] || e.data?.to}` : e.action === 'create' ? 'lập phiếu' : e.action === 'chuyen_phat' ? '📦 chuyển phát' : ['file', 'sent', 'misa'].includes(e.action) ? '' : 'sửa phiếu'}{e.note ? <> — {e.note}</> : ''}</div>)}</div>
+        <b>{a.personName(e.actor)}</b> · <span className="text-xs text-ink-500">{fmtDateTime(e.at)}</span> · {e.action === 'comment' ? '' : e.action === 'status' ? `${OST[e.data?.from]?.[0] || e.data?.from} → ${OST[e.data?.to]?.[0] || e.data?.to}` : e.action === 'create' ? 'lập phiếu' : e.action === 'chuyen_phat' ? '📦 chuyển phát' : e.action === 'doi_sale' ? `👤 đổi sale ${a.personName(e.data?.cu) || '—'} → ${a.personName(e.data?.moi)}` : ['file', 'sent', 'misa'].includes(e.action) ? '' : 'sửa phiếu'}{e.note ? <> — {e.note}</> : ''}</div>)}</div>
       {s !== 'huy' && <div className="mt-2 flex gap-2"><Textarea rows={1} className="flex-1" value={msg} onChange={e => setMsg(e.target.value)} placeholder={acc ? 'Nhắn sale…' : 'Nhắn kế toán…'} />
         <Button loading={busy} disabled={!msg.trim()} onClick={() => run(async () => { await db.rpc('out_comment', { p_invoice: id, p_note: msg }); setMsg(''); rev(); })}>Gửi</Button></div>}</div>
     {a.isAdmin && ['da_nhap', 'xac_nhan_ky'].includes(s) && <details className="mt-3 rounded-xl border border-ink-200 px-3 py-2 text-xs"><summary className="cursor-pointer font-semibold text-ink-500">Xử lý ngoại lệ (Admin)</summary>
       <div className="mt-2 flex flex-wrap items-center gap-2"><Button size="sm" loading={busy} onClick={sign}>Đánh dấu đã ký thủ công (không có PDF)</Button><span className="text-ink-500">Chỉ dùng khi không tải được PDF đã ký.</span></div></details>}
     {edit && <InvoiceEditor inv={v} onClose={() => setEdit(false)} onDone={() => { setEdit(false); done(); }} />}
+    {fixSale && <SaleFixModal mds={Array.from(new Set(lines.map((l: any) => l.out_items?.md).filter(Boolean)))} onClose={() => setFixSale(false)} onDone={done} />}
   </Modal>;
 }
 

@@ -394,3 +394,12 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - Lượt mới **"tên HĐ nằm trong tên nháp"**: tên HĐ ≥ 5 từ, ≥ 90% từ có trong tên nháp, **đủ mọi thông số có chữ số** (E27, 220V, 75W, 105*1.2cm…); chỉ ghép khi **duy nhất 1** dòng nháp đạt (ưu tiên cùng SL; SL lệch thì phải đúng giá). Không cần trùng giá — giá lệch vẫn bị khóa chờ kế toán như cũ.
 - Màn nạp: dòng "Gần đúng" ghi rõ ghép theo cách nào + tên nháp *(chỉ đối chiếu)*; dòng chưa ghép có **gợi ý 3 dòng nháp gần nhất** (% tên, SL, giá, cảnh báo khác thông số) — bấm **Chọn** để ghép ngay ("Kế toán chọn tay", bỏ chọn được).
 - Chỉ sửa phía màn hình (`src/lib/hdapt.ts`, `src/pages/hd/ImportHd.tsx`), không đổi CSDL. Kiểm thử: `tests/doisoat.test.ts` (bản 64, dữ liệu thật XE0511).
+
+## Bản 65 — Admin / BGĐ sửa sale gắn sai theo mã đơn (01/12/2026)
+
+- Lỗi gặp ở **XHD00287** (khách `nguyenvu93` – HKD Nguyễn Văn Vũ, sale phụ trách khách: Vũ Thị Huệ): file xe ghi đơn **MD2945** cho sale `thuyltp` → dòng đối soát + dòng sổ HĐ đầu vào nhận sale Lê Thị Phương Thúy; MD3070 đúng Huệ. Phiếu xuất HĐ lấy sale của **dòng đầu tiên** (MD2945) → phiếu hiện sale Thúy. ERP làm đúng theo dữ liệu file; trước bản này chỉ sửa được dòng đối soát (Bản 60) và bị chặn khi phiếu đã gửi kế toán.
+- **Mở phiếu xuất HĐ → 👤 Đổi sale** (Admin / BGĐ; điền sẵn các mã đơn của phiếu) hoặc **Duyệt giá & tồn HĐ → 👤 Đổi sale theo mã đơn** (nhập mã đơn bất kỳ).
+- Bấm **Xem**: mỗi đơn hiện sale đang gắn ở dòng đối soát (mọi xe, kèm tên sale file ghi), sổ HĐ đầu vào (kèm NVKD sổ kế toán, phiếu), phiếu xuất HĐ liên quan và **sale phụ trách khách**; sale khác sale chọn tô đỏ. Khách của các đơn cùng 1 sale phụ trách → chọn sẵn sale đó.
+- Chọn sale đúng + lý do → đổi ở **tất cả**: dòng đối soát, sổ HĐ đầu vào (cả dòng ghép tay), phiếu xuất HĐ ở **mọi trạng thái** kể cả đã xuất nháp / đã ký (chỉ đổi người phụ trách — không đổi người mua, hàng, giá, số tiền gửi MISA). Sale phiếu = sale dòng đầu tiên trên phiếu như lúc lập phiếu.
+- Ghi nhật ký dòng đối soát / sổ HĐ / phiếu (cũ → mới, lý do, người sửa); báo sale mới và sale cũ. Dòng đối soát ghi vào `manual` như Bản 60 → **nạp lại file xe vẫn giữ sale đã sửa**.
+- Nâng cấp: `supabase/migrations/0069_v65.sql` (chỉ thêm hàm `sale_fix_preview`, `sale_fix`, `app.md_list`; không đổi bảng / dữ liệu). Kiểm thử: `supabase/tests/99zj_v65.sql`.
