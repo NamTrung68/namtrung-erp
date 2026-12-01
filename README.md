@@ -384,3 +384,13 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - **Hóa đơn của tôi** và **Bàn làm việc kế toán**: ô lọc số HĐ hiện thêm tên xe đối soát, VD `HĐ 2382 · xe0910 · 23/11/2026 · 25 mã` — nhớ xe là tìm được HĐ.
 - Tên xe lấy từ dòng nháp đã ghép; HĐ chưa ghép xe nào thì không có tên xe.
 - Nâng cấp: `supabase/migrations/0068_v63.sql` (chỉ đổi hàm `out_hd_opts`, thêm cột `xe`).
+
+## Bản 64 — Nạp HĐ chính thức: ghép được dòng APT bỏ NSX + xuất theo giá đề xuất; tên HĐ chính thức là tên xuất cho khách (01/12/2026)
+
+**Quy định:** tên hàng trên **HĐ chính thức APT** là tên cuối cùng dùng để xuất HĐ cho khách (file Excel MISA, API MISA, danh mục VTHH, ĐĐH / BBGN / HĐMB). Tên trên HĐ nháp APT **không** được dùng để xuất — chỉ dùng để tìm dòng nháp (mã khai báo, đơn, khách, sale, giá khách). Ghép tay / xử lý lệch không đổi tên.
+
+- Lỗi gặp ở XE0511, HĐ 1C26TAT số 29: dòng *Thắt lưng* và *Đui đèn E27* — APT bỏ đoạn "NSX: …" **và** xuất theo giá đề xuất NT (11.650 = 12.000 ÷ 1,03), không trùng giá nháp → lượt ghép bản 62 (chỉ nhận giá nháp / NOTE) loại → "Chưa tìm thấy dòng nháp".
+- Lượt ghép theo giá nhận đủ bộ giá như bước báo lệch: giá nháp, giá NOTE (±0,5đ) **và giá đề xuất (± mức làm tròn)** (`giaOk`, trùng SQL `app.out_item_check`).
+- Lượt mới **"tên HĐ nằm trong tên nháp"**: tên HĐ ≥ 5 từ, ≥ 90% từ có trong tên nháp, **đủ mọi thông số có chữ số** (E27, 220V, 75W, 105*1.2cm…); chỉ ghép khi **duy nhất 1** dòng nháp đạt (ưu tiên cùng SL; SL lệch thì phải đúng giá). Không cần trùng giá — giá lệch vẫn bị khóa chờ kế toán như cũ.
+- Màn nạp: dòng "Gần đúng" ghi rõ ghép theo cách nào + tên nháp *(chỉ đối chiếu)*; dòng chưa ghép có **gợi ý 3 dòng nháp gần nhất** (% tên, SL, giá, cảnh báo khác thông số) — bấm **Chọn** để ghép ngay ("Kế toán chọn tay", bỏ chọn được).
+- Chỉ sửa phía màn hình (`src/lib/hdapt.ts`, `src/pages/hd/ImportHd.tsx`), không đổi CSDL. Kiểm thử: `tests/doisoat.test.ts` (bản 64, dữ liệu thật XE0511).

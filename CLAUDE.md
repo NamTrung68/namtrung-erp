@@ -43,5 +43,6 @@ npm run build                              # esbuild + tailwind → dist/ (scrip
 ## Quy ước làm việc
 
 - Mỗi thay đổi là một "Bản N": migration `00NN_vNN.sql` + test `supabase/tests/99x_vNN.sql` (+ test TS nếu có logic client) + thêm mục "## Bản N — …" vào `README.md`. Commit/PR đặt tên "Bản N: …".
+- **Tên xuất HĐ cho khách = tên trên HĐ chính thức APT** (`out_items.ten`, lấy từ XML / sổ kế toán). `acc_lines.ten_apt` (tên nháp) chỉ dùng để *tìm* dòng nháp trong `src/lib/hdapt.ts` / `app.out_item_match`; không bao giờ ghi tên nháp vào `out_items.ten` hay dùng nó trong Excel MISA, API MISA, chứng từ (Bản 64).
 - `public/config.js` chứa URL + publishable key của Supabase (công khai, an toàn nhờ RLS). Tuyệt đối không đưa `service_role` key hay bí mật MISA/Drive vào frontend hoặc repo.
 - Ngôn ngữ: mọi chuỗi giao diện, thông báo lỗi và comment viết tiếng Việt; giữ thống nhất thuật ngữ nghiệp vụ hiện có (phiếu, pháp nhân, đối soát, nháp, đã ký…).

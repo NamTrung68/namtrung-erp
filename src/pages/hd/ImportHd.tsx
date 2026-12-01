@@ -1,13 +1,13 @@
 // Bản 25 — Nạp HĐ chính thức APT (chu kỳ 2): đối chiếu 3 nguồn NGAY TRÊN MÀN HÌNH trước khi lưu
 //   HĐ chính thức ──tên + SL──► nháp APT của xe (MÃ KHAI BÁO) ──► file xe (ID đơn, username khách, sale, giá khách)
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Badge, Button, cx, Field, Input, Modal, Select, Stat, toast, useAction, useLoad } from '../../components/ui';
 import { db, fetchAll } from '../../lib/sb';
 import { useApp } from '../../state';
 import { readTable } from '../../lib/xlsx';
 import { fmtDate, money, num, today } from '../../lib/format';
 import { parseSoXuat } from '../../lib/xuathd';
-import { bestTruck, HD_KIND, matchHd, type HdMatch } from '../../lib/hdapt';
+import { bestTruck, goiYNhap, HD_KIND, matchHd, type HdMatch } from '../../lib/hdapt';
 import { driveReady, saveToDrive } from '../../lib/drive';
 import { downloadMau } from '../../lib/mau';
 import { Money } from '../acc/common';
@@ -29,6 +29,7 @@ export function ImportHd({ onClose, onDone }: { onClose: () => void; onDone: () 
   const setMode2 = (m: 'xml' | 'excel') => { setMode(m); setErr(''); try { localStorage.setItem('nt_imphd_mode', m); } catch { /* */ } };
   const [truck, setTruck] = useState(''); const [f, setF] = useState(''); const [step, setStep] = useState('');
   const [khFill, setKhFill] = useState<Record<string, string>>({}); // bản 32: username điền tay theo mã đơn
+  const [chon, setChon] = useState<Record<number, string>>({}); // bản 64: kế toán chọn dòng nháp cho dòng chưa ghép (chỉ số dòng HĐ → id dòng nháp)
   const { data: trucks } = useLoad(() => db.from<any[]>('acc_trucks').select('id,name,truck_date,is_test,stats').order('created_at', { asc: false }).limit(20), []);
   // dòng nháp của các xe gần đây + dòng nháp đã thuộc mã hàng khác
   const { data: src } = useLoad(async () => {
@@ -60,18 +61,21 @@ export function ImportHd({ onClose, onDone }: { onClose: () => void; onDone: () 
   const byTruck = useMemo(() => { const m = new Map<string, any[]>(); (src?.lines || []).forEach(l => m.set(l.truck_id, [...(m.get(l.truck_id) || []), l])); return m; }, [src]);
   const auto = useMemo(() => (base ? bestTruck(base, byTruck) : null), [base, byTruck]);
   const tId = truck || auto || '';
-  const res: HdMatch[] = useMemo(() => {
-    if (!base) return []; const ls = tId === '*' ? (src?.lines || []) : byTruck.get(tId) || [];
+  useEffect(() => setChon({}), [base, tId]); // đổi file / đổi xe → bỏ các lựa chọn tay cũ
+  const { res, ls, used } = useMemo(() => {
+    const ls: any[] = tId === '*' ? (src?.lines || []) : byTruck.get(tId) || [];
+    if (!base) return { res: [] as HdMatch[], ls, used: new Set<string>() };
     const mine = new Set(base.map(r => r.ma_hang)); const sos = new Set(mode === 'xml' ? base.map(r => r.so_hd_vao) : []); const taken = new Set<string>();
     src?.owner.forEach((mh, id) => { if (!mine.has(mh) && !sos.has(src.ownerSo.get(id) || '#')) taken.add(id); });
-    return matchHd(base, ls, taken, lamTron);
-  }, [base, tId, src, lamTron, mode]);
+    const res = matchHd(base, ls, taken, lamTron, chon);
+    return { res, ls, used: new Set<string>([...taken, ...res.filter(m => m.line).map(m => m.line.id)]) };
+  }, [base, tId, src, lamTron, mode, chon]);
   // XML: mã hàng ERP = {mã khai báo của dòng nháp}-{số HĐ}
   const rows: any[] | null = useMemo(() => (!base ? null : mode === 'xml' ? assignMaHang(base, i => { const l = res.find(m => m.i === i)?.line; return l ? l.ma_dong || l.ma_kb_apt || null : null; }) : base), [base, res, mode]);
   const n = (p: (m: HdMatch) => boolean) => res.filter(p).length;
-  const S = { khop: n(m => !!m.line && !m.lech && m.kind === 'khop'), gan: n(m => m.kind === 'gan' && !m.lech), lech: n(m => !!m.lech), chua: n(m => !m.line), nosale: n(m => !!m.line && !m.line.sale_id), nogia: n(m => !!m.line && !Number(m.line.gia_khach)), nokh: n(m => khBad(m.line)) };
+  const S = { khop: n(m => !!m.line && !m.lech && m.kind === 'khop'), gan: n(m => (m.kind === 'gan' || m.kind === 'tay') && !m.lech), lech: n(m => !!m.lech), chua: n(m => !m.line), nosale: n(m => !!m.line && !m.line.sale_id), nogia: n(m => !!m.line && !Number(m.line.gia_khach)), nokh: n(m => khBad(m.line)) };
   const khCon = Array.from(new Set(res.filter(m => khBad(m.line) && mdOf(m.line) && !(khFill[mdOf(m.line)] || '').trim()).map(m => mdOf(m.line)))).length;
-  const view = res.filter(m => !f || (f === 'lech' ? !!m.lech : f === 'chua' ? !m.line : f === 'gan' ? m.kind === 'gan' : f === 'nokh' ? khBad(m.line) : f === 'ok' ? !!m.line && !m.lech : true));
+  const view = res.filter(m => !f || (f === 'lech' ? !!m.lech : f === 'chua' ? !m.line : f === 'gan' ? m.kind === 'gan' || m.kind === 'tay' : f === 'nokh' ? khBad(m.line) : f === 'ok' ? !!m.line && !m.lech : true));
   const save = () => run(async () => {
     // bản 32: username điền tay → ghi vào dòng nháp trước (dòng sổ theo dòng nháp)
     const fills = Object.entries(khFill).map(([md, u]) => [md, String(u || '').trim()] as const).filter(([, u]) => u);
@@ -132,10 +136,10 @@ export function ImportHd({ onClose, onDone }: { onClose: () => void; onDone: () 
         <button key={k || 'all'} onClick={() => setF(k)} className={cx('rounded-full border px-2.5 py-1 font-semibold', f === k ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-200 bg-white text-ink-700')}>{l}</button>)}</div>
       <div className="mt-2 max-h-[52vh] overflow-auto rounded-xl border border-ink-200">
         <table className="w-full text-xs [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-top"><thead className="sticky top-0 bg-ink-50 text-left text-[11px] text-ink-500"><tr>
-          {[mode === 'xml' ? 'HĐ chính thức → mã hàng ERP (tự sinh)' : 'HĐ chính thức (mã hàng MISA)', 'SL · đơn giá HĐ', '→ Mã khai báo (nháp)', '→ Đơn · khách · sale (file xe)', 'Giá khách · biên', 'Kết quả'].map(h => <th key={h} className="px-2 py-2 font-medium">{h}</th>)}</tr></thead>
+          {[(mode === 'xml' ? 'HĐ chính thức → mã hàng ERP (tự sinh)' : 'HĐ chính thức (mã hàng MISA)') + ' · tên xuất HĐ', 'SL · đơn giá HĐ', '→ Mã khai báo (nháp)', '→ Đơn · khách · sale (file xe)', 'Giá khách · biên', 'Kết quả'].map(h => <th key={h} className="px-2 py-2 font-medium">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-ink-100">{view.map(m => { const r = rows[m.i]; const l = m.line; const b = l && Number(l.gia_khach) > 0 && Number(r.dg_nhap) > 0 ? Number(l.gia_khach) / Number(r.dg_nhap) - 1 : null;
             return <tr key={m.i} className={m.lech ? 'bg-red-50/50' : !l ? 'bg-amber-50/40' : ''}>
-              <td className="min-w-[240px]"><div className={cx('font-semibold', r.ma_hang.startsWith('CHUAKB-') && 'text-amber-700')}>{r.ma_hang}{r.part > 1 ? ` (${r.part})` : ''}</div>{r.src === 'xml' && <div className="text-[11px] text-ink-400">HĐ {r.so_hd_vao} · dòng {r.stt_hd}</div>}<div className="line-clamp-2 text-ink-600" title={r.ten}>{r.ten}</div></td>
+              <td className="min-w-[240px]"><div className={cx('font-semibold', r.ma_hang.startsWith('CHUAKB-') && 'text-amber-700')}>{r.ma_hang}{r.part > 1 ? ` (${r.part})` : ''}</div>{r.src === 'xml' && <div className="text-[11px] text-ink-400">HĐ {r.so_hd_vao} · dòng {r.stt_hd}</div>}<div className="line-clamp-2 text-ink-600" title={'Tên xuất HĐ cho khách (theo HĐ chính thức): ' + r.ten}>{r.ten}</div></td>
               <td className="whitespace-nowrap text-right">{num(r.sl_nhap, 2)} {r.dvt}<div><Money v={r.dg_nhap} /></div></td>
               <td className="whitespace-nowrap">{l ? <><b>{l.ma_dong || l.ma_kb_apt || '—'}</b><div className="text-ink-500">STT nháp {l.apt_stt}{l.ma_kb_apt && l.ma_dong && l.ma_kb_apt !== l.ma_dong ? ` · APT ghi ${l.ma_kb_apt}` : ''}</div></> : <span className="text-ink-300">—</span>}</td>
               <td className="min-w-[170px]">{l ? <><b>{l.md || (mdOf(l) ? <span title="ID đơn trống trên file xe — lấy theo mã khai báo">{mdOf(l)} <span className="font-normal text-amber-700">(theo mã KB)</span></span> : <span className="text-red-600">không có đơn</span>)}</b>
@@ -145,8 +149,25 @@ export function ImportHd({ onClose, onDone }: { onClose: () => void; onDone: () 
                 <div className="text-ink-500">{a.personName(l.sale_id) || <span className="text-red-600">{l.sale_name || 'chưa có sale'}</span>}</div></> : null}</td>
               <td className="whitespace-nowrap text-right">{l ? <><Money v={l.gia_khach} />{b !== null && <div className={cx(b < 0.02 || b > 0.04 ? 'font-semibold text-amber-700' : 'text-ink-400')}>biên {(b * 100).toFixed(2)}%</div>}</> : null}</td>
               <td className="min-w-[180px]">{m.lech ? <><Badge color="red">Lệch — sẽ khóa</Badge><div className="mt-0.5 text-red-700">{m.lech}</div></> : <Badge color={HD_KIND[m.kind][1]}>{HD_KIND[m.kind][0]}</Badge>}
-                {m.kind === 'gan' && <div className="text-ink-500">giống {Math.round(m.score * 100)}% · nháp: {l?.ten_apt}</div>}</td></tr>; })}</tbody></table></div>
-      <div className="mt-2 text-xs text-ink-500">Lưu xong: dòng khớp vào <b>Sẵn sàng xuất</b> của sale; dòng lệch bị khóa chờ kế toán xử lý; dòng chưa ghép nằm ở khối ① để ghép tay. Nạp lại cùng file không bị trùng ({mode === 'xml' ? 'theo số HĐ + ký hiệu + STT dòng' : 'theo mã hàng MISA'}). {money(res.reduce((x, m) => x + Number(rows[m.i].sl_nhap) * Number(rows[m.i].dg_nhap || 0), 0))} tiền hàng.</div>
+                {(m.kind === 'gan' || m.kind === 'tay') && <div className="text-ink-500">{m.cach || `giống ${Math.round(m.score * 100)}%`}
+                  <div className="line-clamp-2" title={l?.ten_apt}>Tên nháp <i>(chỉ đối chiếu, không dùng xuất HĐ)</i>: {l?.ten_apt}</div></div>}
+                {m.kind === 'tay' && <button className="text-[11px] font-semibold text-red-600 underline" onClick={() => setChon(x => { const y = { ...x }; delete y[m.i]; return y; })}>Bỏ chọn</button>}
+                {!l && <GoiY r={r} ls={ls} used={used} lamTron={lamTron} onPick={id => setChon(x => ({ ...x, [m.i]: id }))} />}</td></tr>; })}</tbody></table></div>
+      <div className="mt-2 text-xs text-ink-500"><b>Tên xuất HĐ cho khách = tên trên HĐ chính thức</b> (cột đầu); tên nháp APT chỉ dùng để tìm mã khai báo, đơn, khách, sale. Lưu xong: dòng khớp vào <b>Sẵn sàng xuất</b> của sale; dòng lệch bị khóa chờ kế toán xử lý; dòng chưa ghép nằm ở khối ① để ghép tay. Nạp lại cùng file không bị trùng ({mode === 'xml' ? 'theo số HĐ + ký hiệu + STT dòng' : 'theo mã hàng MISA'}). {money(res.reduce((x, m) => x + Number(rows[m.i].sl_nhap) * Number(rows[m.i].dg_nhap || 0), 0))} tiền hàng.</div>
     </>}
   </Modal>;
+}
+
+/** Bản 64: gợi ý dòng nháp cho dòng HĐ chưa ghép — bấm “Chọn” để ghép ngay trên màn nạp */
+function GoiY({ r, ls, used, lamTron, onPick }: { r: any; ls: any[]; used: Set<string>; lamTron: number; onPick: (id: string) => void }) {
+  const g = useMemo(() => goiYNhap(r, ls, used, lamTron), [r, ls, used, lamTron]);
+  if (!g.length) return <div className="mt-1 text-[11px] text-ink-400">Không có dòng nháp nào gần giống trong xe này — thử chọn “Tất cả xe gần đây”.</div>;
+  return <div className="mt-1 space-y-1">{g.map(x => <div key={x.line.id} className="rounded-lg border border-ink-200 bg-white p-1.5 text-[11px]">
+    <div className="line-clamp-2 text-ink-700" title={x.line.ten_apt}><b>{x.line.ma_dong || x.line.ma_kb_apt || 'STT ' + x.line.apt_stt}</b> · {x.line.ten_apt}</div>
+    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+      <span className={x.ten >= 0.9 ? 'text-emerald-700' : 'text-ink-500'}>tên {Math.round(x.ten * 100)}%</span>
+      <span className={x.cungSl ? 'text-emerald-700' : 'text-amber-700'}>SL {num(x.line.sl_apt, 2)}{x.cungSl ? ' ✓' : ' ≠'}</span>
+      <span className={x.dungGia ? 'text-emerald-700' : 'text-amber-700'}>giá {num(x.line.gia_note ?? x.line.gia_nhap)}{x.line.gia_de_xuat ? ' / đề xuất ' + num(Math.round(x.line.gia_de_xuat)) : ''}{x.dungGia ? ' ✓' : ' ≠'}</span>
+      {!x.duTs && <span className="text-red-600">khác thông số</span>}
+      <button className="ml-auto rounded-md bg-ink-900 px-2 py-0.5 font-semibold text-white" onClick={() => onPick(x.line.id)}>Chọn</button></div></div>)}</div>;
 }
