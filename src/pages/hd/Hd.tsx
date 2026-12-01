@@ -26,6 +26,7 @@ import { ShipCreate, ShipList, useShipCounts } from './ChuyenPhat';
 import { MstChip } from '../../components/MstCheck';
 import { Pager, usePager } from '../../components/Pager';
 import { PnTag, pnCheck, pnLabel, type PnCheck } from './PnCheck';
+import { SaleFixModal } from '../out/SaleFix';
 
 // ---------------- dùng chung ----------------
 const bien = (t: any) => (Number(t.gia_khach) > 0 && Number(t.dg_nhap) > 0 ? Number(t.gia_khach) / Number(t.dg_nhap) - 1 : null);
@@ -395,19 +396,20 @@ export function HdLuuTru() {
 
 // ================= QUẢN LÝ =================
 export function HdQuanLy() {
-  const a = useApp(); const { run } = useAction(); const [rev, setRev] = useState(0); const [open, setOpen] = useState<string | null>(null);
+  const a = useApp(); const { run } = useAction(); const [rev, setRev] = useState(0); const [open, setOpen] = useState<string | null>(null); const [fixSale, setFixSale] = useState(false);
   const approver = a.isAdmin || a.has('ke_toan', 'tp_kd', 'bgd') || (a.settings.accounting?.approver_ids || []).includes(a.me.id);
   const duyet = useInv(['cho_duyet_gia'], {}, [rev]);
   const approve = (ids: string[]) => run(async () => { await db.rpc('out_price_approve', { p_ids: ids, p_note: null }); setRev(x => x + 1); }, 'Đã duyệt giá');
   if (!a.isLead && !approver) return <Layout title="Duyệt giá & tồn HĐ"><Card>Dành cho Trưởng nhóm / Trưởng phòng / Kế toán.</Card></Layout>;
   const rows = duyet.data || [];
-  return <Layout title="Duyệt giá & tồn HĐ">
+  return <Layout title="Duyệt giá & tồn HĐ" actions={a.isAdmin ? <Button onClick={() => setFixSale(true)} title="Sửa sale gắn sai theo mã đơn (Bản 65)">👤 Đổi sale theo mã đơn</Button> : undefined}>
     <Block title="Chờ duyệt giá" sub="Yêu cầu có dòng biên trên 4% so với giá APT. Dưới 2% hệ thống đã chặn, 2–4% không cần duyệt."
       actions={approver && rows.length > 1 ? <Button variant="primary" onClick={() => approve(rows.map(v => v.id))}>Duyệt tất cả ({rows.length})</Button> : null} tone={rows.length ? 'amber' : undefined}>
       <InvRows pk="ql_duyet" rows={rows} loading={duyet.loading} onOpen={setOpen} empty="Không có yêu cầu chờ duyệt giá" action={approver ? v => <Button size="sm" variant="primary" onClick={() => approve([v.id])}>Duyệt</Button> : undefined} />
     </Block>
     <Block title="Tồn HĐ đầu vào chưa xuất" sub="Hàng đã có HĐ APT nhưng sale chưa tạo yêu cầu xuất HĐ."><div className="p-4"><TonReport /></div></Block>
     {open && <InvoiceDetail id={open} acc={a.isAdmin || a.has('ke_toan')} onClose={() => setOpen(null)} onChanged={() => setRev(x => x + 1)} />}
+    {fixSale && <SaleFixModal onClose={() => setFixSale(false)} onDone={() => setRev(x => x + 1)} />}
   </Layout>;
 }
 
