@@ -160,6 +160,63 @@ test('bản 62: tên HĐ gọn hơn nháp nhưng cùng đơn giá → ghép gầ
   assert.equal(m[3].line, null, 'trùng giá + SL nhưng tên khác hẳn → không ghép bừa');
 });
 
+// Bản 64: XE0511 · HĐ 1C26TAT số 29 — APT bỏ "NSX: …" trên HĐ chính thức VÀ xuất theo giá đề xuất NT (giá khách ÷ 1,03),
+//   không trùng giá nháp → trước đây "Chưa tìm thấy dòng nháp". Tên xuất HĐ cho khách = tên HĐ chính thức, không lấy tên nháp.
+import { goiYNhap, tenNamTrong } from '../src/lib/hdapt';
+import { assignMaHang } from '../src/lib/hdxml';
+{
+  const TL_HD = 'Thắt lưng nam nữ thời trang, chất liệu nhựa giả da PU, nhiều màu, KT: 105*1.2cm, có mặt khóa bằng hợp kim, không hiệu,mới 100%';
+  const TL_NH = 'Thắt lưng nam nữ thời trang, chất liệu nhựa giả da PU, nhiều màu, KT: 105*1.2cm, có mặt khóa bằng hợp kim, không hiệu, NSX: YIWU YIKOU GARMENTS CO.,LTD, mới 100%';
+  const DD_HD = 'Đui đèn,chất liệu nhựa,dạng đui xoáy E27,dùng cho đèn com-pắc,đèn halogen,màu trắng,ĐA 220V/50Hz/75W,dòng điện 1A, không hiệu,mới 100%.';
+  const DD_NH = 'Đui đèn,chất liệu nhựa,dạng đui xoáy E27,dùng cho đèn com-pắc,đèn halogen,màu trắng,ĐA 220V/50Hz/75W,dòng điện 1A, không hiệu,NXS:ZHONGSHAN NICE SUPPLY CHAIN MANAGEMENT SERVICE DEPARTMENT,mới 100%.';
+  const rows = [
+    { ma_hang: 'X0-7', ten: TL_HD, sl_nhap: 2456, dg_nhap: 9985, vat: 0.08, so_hd_vao: '29', stt_hd: 7 },
+    { ma_hang: 'X0-8', ten: DD_HD, sl_nhap: 1100, dg_nhap: 11650, vat: 0.08, so_hd_vao: '29', stt_hd: 8 }];
+  const nhap = (o: any = {}) => [
+    { id: 'TL', apt_stt: 7, ma_dong: 'MD3001-1', ten_apt: TL_NH, sl_apt: 2456, gia_nhap: 10180, gia_de_xuat: 9985.4, vat: 0.08, ...o.TL },
+    { id: 'DD', apt_stt: 8, ma_dong: 'MD3002-4', ten_apt: DD_NH, sl_apt: 1100, gia_nhap: 11880, gia_de_xuat: 11650.5, vat: 0.08, ...o.DD },
+    { id: 'Z', apt_stt: 9, ma_dong: 'MD3003-1', ten_apt: 'Ốp lưng điện thoại silicon, nhiều màu, không hiệu, mới 100%', sl_apt: 1100, gia_nhap: 11650, vat: 0.08 }];
+
+  test('bản 64: tên HĐ bỏ NSX + đơn giá = giá đề xuất → ghép gần đúng, không lệch', () => {
+    assert.deepEqual([tenNamTrong(TL_HD, TL_NH).tyle, tenNamTrong(DD_HD, DD_NH).tyle], [1, 1]);
+    const m = matchHd(rows, nhap());
+    assert.equal(m[0].line?.id, 'TL'); assert.equal(m[0].kind, 'gan'); assert.equal(m[0].lech, null);
+    assert.equal(m[1].line?.id, 'DD'); assert.equal(m[1].kind, 'gan'); assert.equal(m[1].lech, null);
+    assert.match(m[1].cach || '', /cùng đơn giá/);
+  });
+
+  test('bản 64: giá HĐ khác cả giá nháp lẫn đề xuất → vẫn tìm đúng dòng nháp (tên nằm gọn trong nháp) nhưng báo lệch → khóa', () => {
+    const m = matchHd(rows, nhap({ TL: { gia_de_xuat: null }, DD: { gia_de_xuat: null } }));
+    assert.equal(m[0].line?.id, 'TL'); assert.match(m[0].cach || '', /nằm trong tên nháp 100%/); assert.match(m[0].lech || '', /Đơn giá HĐ 9985/);
+    assert.equal(m[1].line?.id, 'DD', 'không lấy nhầm dòng Ốp lưng dù trùng SL + giá'); assert.match(m[1].lech || '', /Đơn giá HĐ 11650/);
+  });
+
+  test('bản 64: khác thông số (E14 ≠ E27) hoặc 2 dòng nháp cùng đạt → không ghép bừa, để kế toán chọn', () => {
+    const e14 = matchHd([rows[1]], [{ id: 'E14', apt_stt: 1, ten_apt: DD_NH.replace('E27', 'E14'), sl_apt: 1100, gia_nhap: 11880 }]);
+    assert.equal(e14[0].line, null);
+    const hai = matchHd([rows[1]], [{ id: 'A', apt_stt: 1, ten_apt: DD_NH, sl_apt: 1100, gia_nhap: 11880 }, { id: 'B', apt_stt: 2, ten_apt: DD_NH + ' Loại 2', sl_apt: 1100, gia_nhap: 11900 }]);
+    assert.equal(hai[0].line, null, 'mơ hồ giữa A và B');
+    const ngan = matchHd([{ ma_hang: 'k', ten: 'Đui đèn E27', sl_nhap: 1100, dg_nhap: 1, vat: null }], [{ id: 'A', apt_stt: 1, ten_apt: DD_NH, sl_apt: 1100, gia_nhap: 11880 }]);
+    assert.equal(ngan[0].line, null, 'tên quá ngắn (< 5 từ) không ghép theo "nằm trong"');
+  });
+
+  test('bản 64: gợi ý dòng nháp + kế toán chọn tay ngay trên màn nạp', () => {
+    const ls = nhap({ TL: { gia_de_xuat: null, sl_apt: 2000 } }); // SL lệch + giá lệch → không tự ghép (lượt 5 cần đúng giá khi SL lệch)
+    const m = matchHd(rows, ls); assert.equal(m[0].line, null);
+    const g = goiYNhap(rows[0], ls, new Set(['DD'])); assert.equal(g[0].line.id, 'TL'); assert.equal(g[0].cungSl, false); assert.equal(g[0].ten, 1);
+    const t = matchHd(rows, ls, new Set(), 100, { 0: 'TL' });
+    assert.equal(t[0].kind, 'tay'); assert.equal(t[0].line.id, 'TL'); assert.match(t[0].lech || '', /SL HĐ 2456 ≠ nháp 2000/);
+  });
+
+  test('bản 64: tên xuất HĐ = tên HĐ chính thức, mã hàng theo mã khai báo của dòng nháp', () => {
+    const m = matchHd(rows, nhap());
+    const out = assignMaHang(rows, i => m[i].line?.ma_dong || null);
+    assert.equal(out[0].ma_hang, 'MD3001-1-29'); assert.equal(out[1].ma_hang, 'MD3002-4-29');
+    assert.equal(out[0].ten, TL_HD); assert.equal(out[1].ten, DD_HD);
+    assert.ok(!out.some(r => /NSX|NXS/.test(r.ten)), 'không được lấy tên nháp (có NSX) để xuất HĐ');
+  });
+}
+
 // Bản 32: file xe đảo cột ID ĐƠN ↔ USERNAME ở vài dòng cuối (dữ liệu giả, đúng hình dạng file thật)
 test('file xe lệch cột ID ĐƠN ↔ USERNAME — lấy đơn theo mã khai báo, đảo lại username', () => {
   const H = ['HÌNH ẢNH', 'THƯƠNG HIỆU', 'ID ĐƠN', 'USERNAME KHÁCH', 'SALE', 'MÃ KHAI BÁO', 'Tên KHAI BÁO KH yêu cầu', 'HS Code', 'SỐ KIỆN', 'SỐ LƯỢNG', 'DVT', 'GIÁ TRÊN TỜ KHAI'];
