@@ -394,3 +394,83 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - Lượt mới **"tên HĐ nằm trong tên nháp"**: tên HĐ ≥ 5 từ, ≥ 90% từ có trong tên nháp, **đủ mọi thông số có chữ số** (E27, 220V, 75W, 105*1.2cm…); chỉ ghép khi **duy nhất 1** dòng nháp đạt (ưu tiên cùng SL; SL lệch thì phải đúng giá). Không cần trùng giá — giá lệch vẫn bị khóa chờ kế toán như cũ.
 - Màn nạp: dòng "Gần đúng" ghi rõ ghép theo cách nào + tên nháp *(chỉ đối chiếu)*; dòng chưa ghép có **gợi ý 3 dòng nháp gần nhất** (% tên, SL, giá, cảnh báo khác thông số) — bấm **Chọn** để ghép ngay ("Kế toán chọn tay", bỏ chọn được).
 - Chỉ sửa phía màn hình (`src/lib/hdapt.ts`, `src/pages/hd/ImportHd.tsx`), không đổi CSDL. Kiểm thử: `tests/doisoat.test.ts` (bản 64, dữ liệu thật XE0511).
+
+## Bản 65 — Zalo Bot: nhận thông báo ERP qua Zalo, giai đoạn 1 nội bộ (05/12/2026)
+
+**Mục đích:** sale và kế toán nhận việc ngay trên Zalo, không phải mở ERP canh thông báo. Ví dụ: kế toán tạo HĐ nháp thì sale nhận tin *"🧾 Đã có HĐ nháp — gửi khách: PX… · tên khách · link"*. Sale bấm link, ERP mở đúng phiếu, xem PDF rồi bấm **↗ Chia sẻ (Zalo…)** để chọn nhóm khách. Sale vẫn là người xem nháp lần cuối trước khi gửi khách.
+
+- **Liên kết:** nhân viên vào *Tài khoản → Nhận thông báo qua Zalo → Lấy mã liên kết*, nhắn mã 6 số cho bot. Mã có hiệu lực 15 phút, dùng 1 lần. Mỗi Zalo chỉ gắn được 1 người. Nhập sai mã 5 lần thì bị khóa 1 giờ. Chỉ người đang đăng nhập ERP mới lấy được mã của chính mình, nên không thể gắn nhầm Zalo người khác.
+- **Gửi gì:** thông báo ERP (bảng `notifications`) thuộc các loại Admin bật. Mặc định: Hóa đơn – kế toán, Đơn từ, Báo giá, Gọi hỗ trợ, Ticket. Bản sao thông báo cho CSKH hỗ trợ sale cũng được gửi. Sự kiện Telegram (`app.telegram`: chốt đơn, tóm tắt 9h…) gửi thêm vào **nhóm / kênh Zalo nội bộ** mà Admin bật. Telegram bật hay tắt thì Zalo vẫn chạy độc lập.
+- **Bật tắt linh hoạt, tránh nhắn nhầm:**
+  - Chế độ **Tắt / 🧪 Thử nghiệm / 🟢 Chạy thật**. Ở chế độ thử, mọi tin chuyển hết cho người thử, kèm dòng *"chạy thật sẽ gửi cho: …"*, kể cả người chưa liên kết. Sale và nhóm không nhận gì. Chuyển sang chạy thật phải xác nhận.
+  - Tắt được theo từng **loại tin**. Từng người tự tắt (trên ERP hoặc nhắn TẮT / BẬT cho bot) hoặc bỏ loại không muốn nhận. Admin chặn được từng người.
+  - **Giờ yên lặng** (mặc định 21h–7h): tin trong giờ này dời tới sáng. Đến giờ gửi mà người nhận đã xem trên ERP thì bỏ, không nhắn nữa.
+  - **Trần tin / tháng** (mặc định 2.800, gói miễn phí Zalo Bot khoảng 3.000), có thống kê theo loại tin.
+  - Lỗi gửi được thử lại sau 2 và 4 phút, quá 3 lần thì ghi lỗi. Tin treo quá 10 phút ghi lỗi và **không gửi lại** để tránh trùng. Zalo lỗi không bao giờ chặn thông báo ERP.
+  - Mọi tin có **nhật ký** (Admin xem tất cả, mỗi người xem tin của mình).
+- **Cấu hình** (*Cấu hình → Zalo*, chỉ Admin):
+  1. Triển khai hàm máy chủ `supabase/functions/zalo/index.ts` với tên `zalo`, **tắt Verify JWT**.
+  2. Dán token bot → Lưu → **Kết nối nhận tin** (đăng ký webhook có mã bí mật).
+  3. Chạy **Thử nghiệm** 1–2 ngày với Admin là người thử, sau đó **Chạy thật**.
+  4. Nhóm nội bộ: thêm bot vào nhóm, nhắn `@bot đăng ký` trong nhóm, sau đó đặt tên nhóm và chọn sự kiện trên ERP. Gói miễn phí cho tối đa 3 nhóm. **Không thêm bot vào nhóm khách.**
+- **Giới hạn của Zalo Bot (đến 12/2026):** bot chỉ vào được tối đa 3 nhóm, trong nhóm chỉ nhận tin có nhắc tên bot, chưa xác nhận gửi được file PDF. Vì vậy giai đoạn này **không** gửi tự động vào nhóm khách.
+- **Kỹ thuật:**
+  - Bảng: `zalo_links`, `zalo_chats`, `zalo_outbox`, `app.zalo_codes`. Cấu hình `settings.zalo`.
+  - Token lưu ở `app.secrets.zalo_bot_token`. Khóa nội bộ `zalo_cron_key` và `zalo_webhook_secret` do CSDL tự sinh.
+  - Trigger `notif_zalo` trên `notifications`. Lịch `nt_zalo` chạy mỗi phút để gửi tin đến hạn.
+  - Hàm máy chủ gọi Zalo Bot API (`getMe`, `setWebhook`, `getWebhookInfo`, `deleteWebhook`, `sendMessage`).
+  - `app.telegram` và `set_secret` được tạo lại, giữ nguyên hành vi cũ.
+  - Nâng cấp: `supabase/migrations/0069_v65.sql`.
+  - Kiểm thử: `supabase/tests/99zj_v65.sql`, `tests/zalo.test.ts`, e2e `tests/e2e/v65.cjs` (dùng Zalo giả, chạy hàm `zalo` bằng Deno).
+- Sửa kèm: test `10_flows.sql` cố định "hôm nay" = 01/12/2026 cho phần nghỉ phép (ngày ghi cứng 02/12 đã qua nên test lỗi, chặn CI).
+
+## Bản 66 — Zalo: tin soạn sẵn để sale / CSKH chuyển tiếp thẳng cho khách (05/12/2026)
+
+**Mục đích:** sale không phải vào ERP tải PDF nháp rồi tự soạn tin gửi khách. Bot gửi sẵn tin đúng dạng gửi khách; sale chỉ cần chuyển tiếp.
+
+- **Khi kế toán gắn HĐ nháp** (API MISA hoặc tải tay) **hoặc HĐ đã ký**, bot gửi sale và CSKH đang hỗ trợ sale **2 tin liền nhau**, thay cho tin "Đã có HĐ nháp" thường:
+  1. **Tin nội bộ:** `📤 HĐ nháp v1 · XHD00012 · tên khách · tổng tiền`, kèm hướng dẫn chuyển tiếp và cách báo bot "đã gửi khách".
+  2. **Tin gửi khách:** "Kính gửi Quý khách …", bên mua, MST, tổng tiền thanh toán, **link xem / tải PDF không cần đăng nhập**, lời đề nghị kiểm tra và phản hồi. Tin này không có mã phiếu hay thông tin nội bộ. Sale **bấm giữ → Chuyển tiếp → chọn nhóm khách**.
+- **Nháp v2 trở đi:** tin gửi khách tự ghi "(Bản cập nhật lần N — thay cho bản đã gửi trước.)". **Link của bản cũ không mở PDF cũ nữa**, chỉ báo "đã được thay bằng bản mới hơn", để khách không xác nhận nhầm bản cũ. Phiếu đã hủy hoặc link quá hạn (mặc định 30 ngày) cũng chỉ báo bằng chữ.
+- **Báo "đã gửi khách" ngay trên Zalo:** sale nhắn bot `G XHD00012`; mã dài thì nhắn phần đuôi, VD `G 12`, nếu đuôi đó chỉ khớp 1 phiếu. ERP ghi "Đã gửi khách … (qua Zalo)", đúng quyền như khi bấm trên ERP. CSKH đang hỗ trợ sale cũng báo được. Tin chuyển tiếp nào còn chờ gửi mà phiếu đã được báo gửi khách, hoặc đã có bản mới hơn, thì tự bỏ.
+- **Link khách:**
+  - Mã ngẫu nhiên 96 bit; CSDL chỉ lưu bản băm.
+  - Mỗi lần mở cấp vé xem Drive dùng 1 lần, qua Apps Script như cơ chế xem file hiện có. Mã file Drive không bao giờ ra ngoài.
+  - Lần mở đầu tiên ghi vào lịch sử phiếu ("Link HĐ nháp v1 gửi qua Zalo được mở lần đầu"). Có thể chính sale bấm thử, hoặc Zalo tự tải xem trước, nên chỉ coi đây là dấu hiệu tham khảo.
+- **Cấu hình** (*Cấu hình → Zalo → Tin chuyển tiếp cho khách*): bật / tắt riêng cho HĐ nháp và HĐ đã ký, số ngày link còn xem được, **sửa mẫu tin gửi khách**, xem trước bằng dữ liệu mẫu. Ô mẫu để trống thì dùng mẫu mặc định. Các ô thay thế: `{ten_kh} {mst} {tong} {link} {so_ngay} {cong_ty} {so_hd} {ngay_hd} {ban_cap_nhat} {ma_phieu}`.
+- **Vẫn theo các khóa an toàn của Bản 65:** chế độ Tắt / Thử nghiệm / Chạy thật, người nhận tự tắt hoặc bỏ loại "Hóa đơn – kế toán", Admin chặn, giờ yên lặng, trần tin / tháng. Mỗi HĐ tốn 2 tin cho mỗi người nhận.
+- **Kỹ thuật:**
+  - Bảng `zalo_shares`; cột `zalo_outbox.file_id`; nguồn tin mới `fwd`.
+  - Trigger `out_file_zalo` trên `out_invoice_files`.
+  - Hàm `zalo_share_open` (máy chủ gọi khi khách mở link), `app.zalo_mark_sent`, `zalo_fwd_preview`.
+  - `zalo_inbound` được bọc thêm lệnh G.
+  - Hàm máy chủ `zalo` thêm `GET ?f=<mã>` để trả PDF.
+  - Nâng cấp: `supabase/migrations/0070_v66.sql` (cần **triển khai lại hàm `zalo`**).
+  - Kiểm thử: `supabase/tests/99zk_v66.sql`, e2e `tests/e2e/v66.cjs` (Zalo giả + Apps Script giả, mở link ra PDF thật).
+
+## Bản 67 — Nút "📤 Gửi khách (Zalo)": gửi thẳng file PDF + lời nhắn vào nhóm khách; nhớ nhóm Zalo khách; bot chỉ gửi tin chuyển tiếp; siết bảo mật bot (05/12/2026)
+
+**Vì sao:** khách muốn thấy ngay file PDF (hoặc ảnh), không chỉ một đường link. Zalo Bot không gửi được file: API chỉ có gửi chữ và gửi ảnh qua link, không có `sendDocument` (theo các SDK và dự án cộng đồng; tài liệu chính thức chưa đọc được). Vì vậy file PDF do **sale tự gửi bằng nút chia sẻ của máy**, không đi qua bot.
+
+- **Nút `📤 Gửi khách (Zalo)` ngay trên dòng phiếu**, ở tab *Chờ tôi duyệt nháp* (bản nháp) và tab *Đã ký* (HĐ đã ký); không phải mở phiếu. Bấm nút thì hiện hộp gửi:
+  - **Nhóm Zalo của khách:** lưu 1 lần (tên nhóm, link nhóm không bắt buộc) theo **khách**; phiếu chưa gắn khách thì lưu theo **pháp nhân**. Lần sau ERP tự nhắc "💬 Nam Trung – Cty ABC" để sale chọn đúng nhóm. Đây cũng là dữ liệu cho việc gửi tự động sau này, khi đưa Zalo chăm sóc khách vào nhóm.
+  - **Lời nhắn soạn sẵn** theo mẫu (sửa được trước khi gửi). Dòng `{xem_hd}` hiện "📎 File PDF hóa đơn nháp gửi kèm tin này", không có link.
+  - **File gửi khách đổi tên** thành `HoaDonNhap_v2_<MST>.pdf` / `HoaDon_<số HĐ>_<MST>.pdf`, để không lộ mã phiếu hay tên sale như tên file lưu nội bộ.
+  - **Điện thoại:** bấm **Chia sẻ vào Zalo (kèm PDF)**, bảng chia sẻ của máy mở ra với file PDF và lời nhắn → chọn Zalo → chọn nhóm → Gửi. Lời nhắn được **chép sẵn vào bộ nhớ tạm**: nếu Zalo chỉ nhận file thì sale bấm giữ ô chat → Dán.
+  - **Máy tính:** bấm **Tải PDF + chép lời nhắn** (và **Mở nhóm Zalo** nếu đã lưu link nhóm) → kéo file vào nhóm → Ctrl+V.
+  - Gửi xong, ERP hỏi **"Đã gửi vào nhóm …?"** → **✅ Đã gửi — ghi nhận** = đánh dấu "đã gửi khách" như trước. Phiếu đã gửi thì nút đổi thành **Gửi lại khách**.
+  - Hộp gửi tách 2 bước (chuẩn bị file rồi mới bấm Chia sẻ) vì điện thoại chỉ cho mở bảng chia sẻ ngay sau một lần chạm, không chờ tải file.
+- **Bot:** có HĐ thì chỉ gửi sale / CSKH **1 tin** là tin gửi khách, có link xem PDF, để chuyển tiếp; bỏ tin nội bộ của Bản 66.
+- **Bảo mật bot — chống dò ngược thông tin khách:**
+  - Bot **không có lệnh tra cứu** nào. Người chưa liên kết hỏi gì (MST, mã phiếu…) cũng chỉ nhận hướng dẫn liên kết. Một dãy số được coi là mã liên kết sai.
+  - Lệnh `G <mã phiếu>` chỉ tìm trong phiếu người nhắn được xem. "Không có phiếu" và "phiếu của người khác" trả **cùng một câu**, không kèm tên khách, nên không dò được phiếu hay khách của sale khác. Tìm theo đuôi mã cần tối thiểu 3 ký tự và chỉ trong phạm vi của người nhắn.
+  - Chống dò mã liên kết: mỗi Zalo sai 5 lần thì khóa 1 giờ (Bản 65). Thêm: **toàn hệ thống sai quá 30 lần trong 10 phút thì tạm khóa liên kết**; người đã liên kết vẫn dùng bình thường.
+  - Link xem PDF chỉ có mã ngẫu nhiên, không chứa thông tin khách. Gói gửi khách và lưu nhóm đều kiểm quyền như xem phiếu: sale chỉ thấy phiếu của mình và cấp dưới, CSKH thấy phiếu của sale mình hỗ trợ, kế toán thấy tất cả.
+- **Kỹ thuật:**
+  - Cột `zalo_group_name` / `zalo_group_link` trên `customers` và `out_buyers`.
+  - Hàm `app.zalo_cust_text` (dựng tin; chế độ `file` / `link`), `zalo_customer_pack`, `zalo_group_set`.
+  - Mẫu mặc định mới có `{xem_hd}`.
+  - `zalo_inbound` thêm chặn dò mã liên kết toàn hệ thống; `app.zalo_mark_sent` siết phạm vi.
+  - Giao diện: `src/components/ZaloSend.tsx`.
+  - Nâng cấp: `supabase/migrations/0071_v67.sql`.
+  - Kiểm thử: `supabase/tests/99zl_v67.sql`; `tests/zalo.test.ts` (tên file gửi khách, cách chia sẻ theo máy); e2e `tests/e2e/v67.cjs` (giả lập bảng chia sẻ, bắt đúng file PDF và lời nhắn). Test bản 66 cập nhật theo hành vi 1 tin.

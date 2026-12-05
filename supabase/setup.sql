@@ -14541,3 +14541,967 @@ revoke all on function public.out_hd_opts(text) from public, anon;
 grant execute on function public.out_hd_opts(text) to authenticated;
 
 reset search_path;
+
+
+-- >>>>> supabase/migrations/0069_v65.sql
+-- =====================================================================
+-- 0069 · Bản 65 (05/12/2026) — Zalo Bot: nhận thông báo ERP qua Zalo (giai đoạn 1, nội bộ)
+--  1. Nhân viên tự liên kết Zalo của mình với ERP bằng mã 6 số (lấy ở trang Tài khoản, nhắn mã cho bot).
+--     Chỉ người đang đăng nhập ERP mới lấy được mã của chính mình → không thể gắn nhầm Zalo người khác.
+--  2. Thông báo ERP (bảng notifications) thuộc các loại được bật → nhắn riêng qua Zalo cho người nhận
+--     (VD: "Đã có HĐ nháp — gửi khách" cho sale, chờ duyệt giá, ticket…) kèm link mở đúng phiếu.
+--  3. Sự kiện đang gửi Telegram (app.telegram) → gửi thêm vào nhóm / kênh Zalo được Admin bật.
+--  4. An toàn: chế độ Tắt / Thử nghiệm (mọi tin chuyển hết cho người thử, ghi rõ "lẽ ra gửi cho ai") / Chạy thật;
+--     bật tắt theo loại tin, theo người (người dùng tự tắt, Admin chặn), giờ yên lặng, trần tin/tháng
+--     (gói miễn phí Zalo Bot ~3.000 tin/tháng), bỏ tin người nhận đã đọc trên ERP, nhật ký từng tin.
+--  Gửi / nhận đi qua hàm máy chủ "zalo" (supabase/functions/zalo). Token bot lưu trong app.secrets.
+--  Chỉ thêm bảng / hàm mới; app.telegram và set_secret được tạo lại giữ nguyên hành vi cũ.
+-- =====================================================================
+set search_path = public, app, extensions;
+
+-- ---------- Cấu hình mặc định ----------
+insert into public.settings(key, value, description) values ('zalo', jsonb_build_object(
+  'mode', 'off',                                   -- off | test | live
+  'testers', '[]'::jsonb,                          -- người nhận thay trong chế độ thử
+  'kinds', jsonb_build_array('acc', 'approval', 'quote', 'support', 'ticket'),
+  'quiet', jsonb_build_object('on', true, 'from', 21, 'to', 7),
+  'cap', 2800,                                     -- trần tin gửi / tháng
+  'skip_read', true,                               -- tin đến hạn mà người nhận đã đọc trên ERP thì bỏ
+  'app_url', 'https://namtrung68.github.io/namtrung-erp/'
+), 'Zalo Bot: nhận thông báo ERP qua Zalo') on conflict (key) do nothing;
+
+create or replace function app.zalo_cfg() returns jsonb language sql stable security definer set search_path = public, app as $$
+  select jsonb_build_object('mode', 'off', 'testers', '[]'::jsonb, 'kinds', '[]'::jsonb, 'quiet', jsonb_build_object('on', false, 'from', 21, 'to', 7),
+           'cap', 2800, 'skip_read', true, 'app_url', '') || coalesce(app.setting('zalo'), '{}')
+$$;
+
+-- ---------- Bảng ----------
+-- Zalo cá nhân của nhân viên (1 người ↔ 1 cuộc trò chuyện với bot)
+create table if not exists public.zalo_links(
+  profile_id uuid primary key references public.profiles(id) on delete cascade,
+  chat_id text not null unique,
+  zalo_name text,
+  "on" boolean not null default true,              -- người dùng tự bật / tắt
+  blocked boolean not null default false,          -- Admin chặn
+  mute text[] not null default '{}',               -- loại tin người dùng không muốn nhận
+  linked_at timestamptz not null default now(),
+  last_ok_at timestamptz,
+  fails int not null default 0
+);
+-- Mã liên kết 6 số (15 phút)
+create table if not exists app.zalo_codes(
+  profile_id uuid primary key references public.profiles(id) on delete cascade,
+  code text not null unique,
+  expires_at timestamptz not null
+);
+-- Các cuộc trò chuyện bot đã thấy (nhóm, người chưa liên kết) — Admin đặt tên, chọn sự kiện cho nhóm
+create table if not exists public.zalo_chats(
+  chat_id text primary key,
+  chat_type text not null default 'GROUP',
+  title text,
+  "on" boolean not null default false,
+  events text[] not null default '{}',
+  from_name text,
+  last_text text,
+  bad_tries int not null default 0,
+  bad_at timestamptz,
+  first_seen timestamptz not null default now(),
+  last_seen timestamptz not null default now()
+);
+-- Hàng đợi + nhật ký tin gửi
+create table if not exists public.zalo_outbox(
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  source text not null check (source in ('notif','event','test','reply')),
+  kind text,
+  recipient_id uuid references public.profiles(id) on delete set null,   -- người nhận thật (tin cá nhân)
+  target text,                                     -- tên người / nhóm nhận thật (để đọc nhật ký)
+  chat_id text not null,                           -- nơi gửi thực tế (chế độ thử: chat người thử)
+  is_test boolean not null default false,
+  notif_id bigint,
+  text text not null,
+  send_after timestamptz not null default now(),
+  status text not null default 'cho' check (status in ('cho','dang_gui','da_gui','loi','bo_qua')),
+  attempts int not null default 0,
+  error text,
+  claimed_at timestamptz,
+  sent_at timestamptz,
+  zalo_msg_id text
+);
+create index if not exists zalo_outbox_due on public.zalo_outbox(send_after) where status = 'cho';
+create index if not exists zalo_outbox_time on public.zalo_outbox(created_at desc);
+create index if not exists zalo_outbox_rcpt on public.zalo_outbox(recipient_id, created_at desc);
+
+alter table public.zalo_links enable row level security;
+alter table public.zalo_chats enable row level security;
+alter table public.zalo_outbox enable row level security;
+revoke all on public.zalo_links, public.zalo_chats, public.zalo_outbox from anon;
+revoke insert, update, delete on public.zalo_links, public.zalo_chats, public.zalo_outbox from authenticated;
+grant select on public.zalo_links, public.zalo_chats, public.zalo_outbox to authenticated;
+drop policy if exists zl_read on public.zalo_links;
+create policy zl_read on public.zalo_links for select to authenticated using (profile_id = auth.uid() or app.is_admin());
+drop policy if exists zc_read on public.zalo_chats;
+create policy zc_read on public.zalo_chats for select to authenticated using (app.is_admin());
+drop policy if exists zo_read on public.zalo_outbox;
+create policy zo_read on public.zalo_outbox for select to authenticated using (app.is_admin() or (recipient_id = auth.uid() and not is_test));
+
+-- Khóa nội bộ: CSDL gọi hàm máy chủ (x-zalo-key) + Zalo gọi webhook (X-Bot-Api-Secret-Token)
+insert into app.secrets(key, value) values ('zalo_cron_key', encode(gen_random_bytes(24), 'hex')) on conflict (key) do nothing;
+insert into app.secrets(key, value) values ('zalo_webhook_secret', encode(gen_random_bytes(24), 'hex')) on conflict (key) do nothing;
+
+-- ---------- Tiện ích ----------
+-- Bỏ thẻ HTML (tin Telegram) → chữ thường cho Zalo
+create or replace function app.zalo_plain(t text) returns text language sql immutable as $$
+  select replace(replace(replace(replace(regexp_replace(coalesce(t, ''), '<[^>]+>', '', 'g'), '&lt;', '<'), '&gt;', '>'), '&quot;', '"'), '&amp;', '&')
+$$;
+-- Biểu tượng theo loại thông báo
+create or replace function app.zalo_icon(k text) returns text language sql immutable as $$
+  select case k when 'acc' then '🧾' when 'approval' then '✅' when 'quote' then '💰' when 'support' then '🆘' when 'ticket' then '🎫'
+    when 'leave' then '🗓' when 'attendance' then '⏰' when 'customer' then '👤' when 'hr' then '👥' when 'payroll' then '💵'
+    when 'birthday' then '🎂' when 'chuyen_phat' then '📦' when 'report' then '📝' else '🔔' end
+$$;
+-- Giờ được gửi sớm nhất (giờ yên lặng theo giờ VN)
+create or replace function app.zalo_send_after(p_cfg jsonb) returns timestamptz language plpgsql stable as $$
+declare q jsonb := coalesce(p_cfg->'quiet', '{}'); f int := coalesce((q->>'from')::int, 21); t int := coalesce((q->>'to')::int, 7);
+        vn timestamp := now() at time zone 'Asia/Ho_Chi_Minh'; h int := extract(hour from vn); quiet boolean; nxt timestamp;
+begin
+  if not coalesce((q->>'on')::boolean, false) or f = t then return now(); end if;
+  quiet := case when f > t then h >= f or h < t else h >= f and h < t end;
+  if not quiet then return now(); end if;
+  nxt := date_trunc('day', vn) + make_interval(hours => t);
+  if nxt <= vn then nxt := nxt + interval '1 day'; end if;
+  return nxt at time zone 'Asia/Ho_Chi_Minh';
+end $$;
+
+-- Gọi hàm máy chủ gửi ngay (không chờ lịch 1 phút)
+create or replace function app.zalo_kick(p_id bigint default null) returns void language plpgsql security definer set search_path = public, app, extensions as $$
+declare v_url text := replace(coalesce(app.setting('push')->>'url', ''), '/functions/v1/push', '/functions/v1/zalo');
+begin
+  if v_url not like '%/functions/v1/zalo' then return; end if;
+  if not exists(select 1 from pg_extension where extname = 'pg_net') and not exists(select 1 from pg_namespace where nspname = 'net') then return; end if;
+  begin
+    execute 'select net.http_post(url := $1, body := $2, headers := $3)'
+      using v_url, case when p_id is null then jsonb_build_object('due', true) else jsonb_build_object('id', p_id) end,
+            jsonb_build_object('Content-Type', 'application/json', 'x-zalo-key', (select value from app.secrets where key = 'zalo_cron_key'));
+  exception when others then null; end;
+end $$;
+
+-- Xếp 1 tin vào hàng đợi theo chế độ: off → bỏ; test → chuyển cho người thử (ghi rõ người nhận thật); live → gửi thật
+create or replace function app.zalo_enqueue(p_source text, p_kind text, p_recipient uuid, p_chat text, p_target text, p_text text, p_notif bigint default null)
+returns int language plpgsql security definer set search_path = public, app as $$
+declare c jsonb := app.zalo_cfg(); v_mode text := c->>'mode'; v_after timestamptz; v_id bigint; n int := 0; t record;
+begin
+  if coalesce(p_chat, '') = '' or coalesce(btrim(p_text), '') = '' then return 0; end if;
+  v_after := case when p_source in ('test','reply') then now() else app.zalo_send_after(c) end;
+  if p_source in ('test','reply') or v_mode = 'live' then
+    insert into public.zalo_outbox(source, kind, recipient_id, target, chat_id, notif_id, text, send_after)
+    values (p_source, p_kind, p_recipient, p_target, p_chat, p_notif, left(p_text, 1990), v_after) returning id into v_id;
+    if v_after <= now() then perform app.zalo_kick(v_id); end if;
+    return 1;
+  elsif v_mode = 'test' then
+    for t in select l.chat_id, l.profile_id from public.zalo_links l
+              where l.profile_id in (select (x #>> '{}')::uuid from jsonb_array_elements(coalesce(c->'testers', '[]')) x) and not l.blocked loop
+      insert into public.zalo_outbox(source, kind, recipient_id, target, chat_id, is_test, notif_id, text, send_after)
+      values (p_source, p_kind, p_recipient, p_target, t.chat_id, true, p_notif,
+              left('🧪 THỬ NGHIỆM — chạy thật sẽ gửi cho: ' || coalesce(p_target, '?') || E'\n────────\n' || p_text, 1990), v_after) returning id into v_id;
+      if v_after <= now() then perform app.zalo_kick(v_id); end if;
+      n := n + 1;
+    end loop;
+    return n;
+  end if;
+  return 0;
+end $$;
+
+-- ---------- 1. Thông báo ERP → Zalo cá nhân ----------
+create or replace function app.zalo_notif_text(n public.notifications, p_url text) returns text language sql stable as $$
+  select app.zalo_icon(n.kind) || ' ' || n.title
+      || case when coalesce(btrim(n.body), '') <> '' then E'\n' || n.body else '' end
+      || case when coalesce(n.link, '') <> '' and coalesce(p_url, '') <> '' then E'\n👉 Mở ERP: ' || p_url || n.link else '' end
+$$;
+
+create or replace function app.trg_notif_zalo() returns trigger language plpgsql security definer set search_path = public, app as $$
+declare c jsonb; l public.zalo_links;
+begin
+  c := app.zalo_cfg();
+  if c->>'mode' not in ('test','live') then return null; end if;
+  if not coalesce(c->'kinds', '[]') ? new.kind then return null; end if;
+  select * into l from public.zalo_links where profile_id = new.recipient_id;
+  -- chế độ thử vẫn mô phỏng cả người chưa liên kết, để thấy "lẽ ra gửi cho ai"
+  if c->>'mode' = 'live' and (l.profile_id is null or not l."on" or l.blocked or new.kind = any(l.mute)) then return null; end if;
+  if c->>'mode' = 'test' and l.profile_id is not null and (not l."on" or l.blocked or new.kind = any(l.mute)) then return null; end if;
+  perform app.zalo_enqueue('notif', new.kind, new.recipient_id, coalesce(l.chat_id, '-'),
+    coalesce(app.name_of(new.recipient_id), '?') || case when l.profile_id is null then ' (chưa liên kết Zalo)' else '' end,
+    app.zalo_notif_text(new, c->>'app_url'), new.id);
+  return null;
+exception when others then
+  return null;   -- Zalo lỗi không bao giờ chặn thông báo ERP
+end $$;
+drop trigger if exists notif_zalo on public.notifications;
+create trigger notif_zalo after insert on public.notifications for each row execute function app.trg_notif_zalo();
+
+-- ---------- 2. Sự kiện Telegram → nhóm / kênh Zalo ----------
+create or replace function app.zalo_event(p_event text, p_text text) returns void language plpgsql security definer set search_path = public, app as $$
+declare g record;
+begin
+  if app.zalo_cfg()->>'mode' not in ('test','live') then return; end if;
+  for g in select chat_id, coalesce(nullif(title, ''), 'Nhóm ' || right(chat_id, 6)) title from public.zalo_chats where "on" and p_event = any(events) loop
+    perform app.zalo_enqueue('event', p_event, null, g.chat_id, g.title, app.zalo_plain(p_text));
+  end loop;
+end $$;
+
+-- Tạo lại app.telegram: giữ nguyên phần Telegram, thêm gửi Zalo (độc lập, Telegram tắt vẫn gửi Zalo)
+create or replace function app.telegram(p_event text, p_text text)
+returns void language plpgsql security definer set search_path = public, app as $$
+declare
+  v_cfg jsonb := coalesce(app.setting('telegram'), '{}');
+  v_token text; v_chat text; v_req bigint;
+begin
+  begin perform app.zalo_event(p_event, p_text); exception when others then null; end;
+  if coalesce((v_cfg->>'enabled')::boolean, false) is not true then return; end if;
+  if v_cfg ? 'events' and not (v_cfg->'events') ? p_event then return; end if;
+  select value into v_token from app.secrets where key = 'telegram_bot_token';
+  v_chat := v_cfg->>'chat_id';
+  if coalesce(v_token,'') = '' or coalesce(v_chat,'') = '' then return; end if;
+  begin
+    select net.http_post(
+      url := 'https://api.telegram.org/bot' || v_token || '/sendMessage',
+      body := jsonb_build_object('chat_id', v_chat, 'text', left(p_text, 3900), 'parse_mode', 'HTML', 'disable_web_page_preview', true),
+      headers := '{"Content-Type":"application/json"}'::jsonb
+    ) into v_req;
+    insert into public.telegram_outbox(event, message, request_id) values (p_event, p_text, v_req);
+  exception when others then
+    insert into public.telegram_outbox(event, message, error) values (p_event, p_text, sqlerrm);
+  end;
+end $$;
+
+-- ---------- 3. Tin bot nhận (webhook) ----------
+-- p_update: nguyên gói Zalo gửi ({ok,result:{event_name,message}} hoặc {event_name,message})
+-- Trả {reply_id} = tin trả lời đã xếp hàng (hàm máy chủ gửi ngay) hoặc null.
+create or replace function public.zalo_inbound(p_update jsonb) returns jsonb language plpgsql security definer set search_path = public, app as $$
+declare u jsonb := coalesce(p_update->'result', p_update); m jsonb; v_chat text; v_type text; v_name text; v_text text; v_low text;
+        v_code text; cd app.zalo_codes; l public.zalo_links; other uuid; ch public.zalo_chats; v_reply text; v_rid bigint;
+begin
+  if jsonb_typeof(u) = 'array' then u := u->0; end if;
+  m := coalesce(u->'message', u);
+  v_chat := m->'chat'->>'id'; v_type := upper(coalesce(m->'chat'->>'chat_type', 'PRIVATE'));
+  v_name := coalesce(m->'from'->>'display_name', m->'from'->>'name'); v_text := btrim(coalesce(m->>'text', ''));
+  if coalesce(v_chat, '') = '' or coalesce((m->'from'->>'is_bot')::boolean, false) then return jsonb_build_object('reply_id', null); end if;
+  v_low := lower(v_text);
+
+  insert into public.zalo_chats(chat_id, chat_type, from_name, last_text) values (v_chat, v_type, v_name, left(v_text, 300))
+    on conflict (chat_id) do update set last_seen = now(), from_name = coalesce(excluded.from_name, zalo_chats.from_name), last_text = excluded.last_text, chat_type = excluded.chat_type
+    returning * into ch;
+
+  if v_type <> 'PRIVATE' then
+    v_reply := '✅ ERP Nam Trung đã ghi nhận nhóm này. Admin vào ERP → Cấu hình → Zalo để đặt tên nhóm và chọn tin gửi vào đây.';
+  else
+    select * into l from public.zalo_links where chat_id = v_chat;
+    v_code := substring(v_text from '(\d{6})');
+    if v_code is not null then
+      if ch.bad_tries >= 5 and ch.bad_at > now() - interval '1 hour' then
+        v_reply := '⛔ Nhập sai mã quá nhiều lần. Thử lại sau 1 giờ.';
+      else
+        select * into cd from app.zalo_codes where code = v_code and expires_at > now();
+        if cd.profile_id is null then
+          update public.zalo_chats set bad_tries = case when bad_at > now() - interval '1 hour' then bad_tries + 1 else 1 end, bad_at = now() where chat_id = v_chat;
+          v_reply := '❌ Mã không đúng hoặc đã hết hạn (mã dùng trong 15 phút). Vào ERP → Tài khoản → "Liên kết Zalo" để lấy mã mới.';
+        elsif l.profile_id is not null and l.profile_id <> cd.profile_id then
+          v_reply := '⚠️ Zalo này đang liên kết với ' || coalesce(app.name_of(l.profile_id), 'người khác') || '. Người đó hủy liên kết trên ERP trước, rồi gửi lại mã.';
+        else
+          delete from public.zalo_links where profile_id = cd.profile_id and chat_id <> v_chat;
+          insert into public.zalo_links(profile_id, chat_id, zalo_name) values (cd.profile_id, v_chat, v_name)
+            on conflict (profile_id) do update set chat_id = excluded.chat_id, zalo_name = excluded.zalo_name, linked_at = now(), fails = 0;
+          delete from app.zalo_codes where profile_id = cd.profile_id;
+          update public.zalo_chats set bad_tries = 0 where chat_id = v_chat;
+          perform app.log('ZALO_LINK', 'zalo_links', cd.profile_id::text, jsonb_build_object('zalo_name', v_name));
+          v_reply := '✅ Đã liên kết Zalo với ERP: ' || coalesce(app.name_of(cd.profile_id), '') || E'.\nTừ giờ thông báo ERP của bạn sẽ gửi vào đây.\nGõ TẮT để tạm dừng, BẬT để nhận lại.';
+        end if;
+      end if;
+    elsif l.profile_id is null then
+      v_reply := '👋 Đây là bot thông báo của ERP Nam Trung. Để nhận thông báo: vào ERP → Tài khoản → "Liên kết Zalo", lấy mã 6 số rồi gửi mã vào đây.';
+    elsif v_low in ('tắt', 'tat', 'off', 'dừng', 'dung', 'stop') then
+      update public.zalo_links set "on" = false where profile_id = l.profile_id;
+      v_reply := '🔕 Đã tạm dừng nhận thông báo ERP qua Zalo. Gõ BẬT để nhận lại.';
+    elsif v_low in ('bật', 'bat', 'on', 'start') then
+      update public.zalo_links set "on" = true where profile_id = l.profile_id;
+      v_reply := '🔔 Đã bật lại nhận thông báo ERP qua Zalo' || case when l.blocked then ' (Admin đang tạm khóa — liên hệ Admin)' else '' end || '.';
+    else
+      v_reply := 'Bot chỉ gửi thông báo từ ERP, chưa trả lời câu hỏi. Gõ TẮT để tạm dừng, BẬT để nhận lại. Mở ERP: ' || coalesce(app.zalo_cfg()->>'app_url', '');
+    end if;
+  end if;
+
+  if v_reply is not null then
+    insert into public.zalo_outbox(source, kind, recipient_id, target, chat_id, text)
+    values ('reply', 'reply', (select profile_id from public.zalo_links where chat_id = v_chat), coalesce(v_name, v_chat), v_chat, v_reply) returning id into v_rid;
+  end if;
+  return jsonb_build_object('reply_id', v_rid);
+end $$;
+
+-- ---------- 4. Hàm cho máy chủ (service_role) ----------
+create or replace function public.zalo_server_cfg() returns jsonb language sql stable security definer set search_path = public, app as $$
+  select jsonb_build_object('token', (select value from app.secrets where key = 'zalo_bot_token'),
+    'cron_key', (select value from app.secrets where key = 'zalo_cron_key'), 'webhook_secret', (select value from app.secrets where key = 'zalo_webhook_secret'))
+$$;
+-- Nhận 1 tin để gửi (khóa dòng, chỉ 1 lần). Kiểm lại chế độ, tin đã đọc, trần tháng ngay lúc gửi.
+create or replace function public.zalo_claim(p_id bigint) returns jsonb language plpgsql security definer set search_path = public, app as $$
+declare o public.zalo_outbox; c jsonb := app.zalo_cfg(); v_why text; v_month int;
+begin
+  select * into o from public.zalo_outbox where id = p_id and status = 'cho' and send_after <= now() for update skip locked;
+  if o.id is null then return null; end if;
+  if o.source in ('notif','event') then
+    if c->>'mode' not in ('test','live') then v_why := 'Zalo đã tắt trước giờ gửi';
+    elsif o.is_test and c->>'mode' = 'live' then v_why := 'Tin thử — đã chuyển sang chạy thật';
+    elsif not o.is_test and c->>'mode' = 'test' then v_why := 'Đang chế độ thử nghiệm';
+    elsif o.source = 'notif' and coalesce((c->>'skip_read')::boolean, true)
+          and exists(select 1 from public.notifications n where n.id = o.notif_id and n.read_at is not null) then v_why := 'Người nhận đã xem trên ERP';
+    end if;
+  end if;
+  if v_why is null and o.source <> 'reply' then
+    select count(*) into v_month from public.zalo_outbox
+     where status = 'da_gui' and sent_at >= (date_trunc('month', now() at time zone 'Asia/Ho_Chi_Minh') at time zone 'Asia/Ho_Chi_Minh');
+    if v_month >= coalesce((c->>'cap')::int, 2800) then v_why := 'Đã chạm trần ' || (c->>'cap') || ' tin/tháng'; end if;
+  end if;
+  if v_why is not null then
+    update public.zalo_outbox set status = 'bo_qua', error = v_why where id = o.id; return null;
+  end if;
+  update public.zalo_outbox set status = 'dang_gui', attempts = attempts + 1, claimed_at = now() where id = o.id;
+  return jsonb_build_object('id', o.id, 'chat_id', o.chat_id, 'text', o.text);
+end $$;
+create or replace function public.zalo_result(p_id bigint, p_ok boolean, p_error text default null, p_msg_id text default null) returns void
+language plpgsql security definer set search_path = public, app as $$
+declare o public.zalo_outbox;
+begin
+  select * into o from public.zalo_outbox where id = p_id;
+  if o.id is null then return; end if;
+  if p_ok then
+    update public.zalo_outbox set status = 'da_gui', sent_at = now(), error = null, zalo_msg_id = p_msg_id where id = p_id;
+    update public.zalo_links set last_ok_at = now(), fails = 0 where chat_id = o.chat_id;
+  else
+    -- lỗi tạm: thử lại sau 2, 4 phút; quá 3 lần → lỗi hẳn
+    update public.zalo_outbox set error = left(p_error, 500),
+      status = case when attempts >= 3 then 'loi' else 'cho' end, send_after = now() + make_interval(mins => 2 * attempts) where id = p_id;
+    update public.zalo_links set fails = fails + 1 where chat_id = o.chat_id;
+  end if;
+end $$;
+-- Các tin đến hạn (lịch 1 phút / gọi "due")
+create or replace function public.zalo_due(p_limit int default 30) returns bigint[] language sql stable security definer set search_path = public, app as $$
+  select coalesce(array_agg(id order by id), '{}') from (select id from public.zalo_outbox where status = 'cho' and send_after <= now() order by id limit p_limit) x
+$$;
+-- Hàm máy chủ báo thông tin bot (getMe)
+create or replace function public.zalo_bot_info(p_info jsonb) returns void language sql security definer set search_path = public, app as $$
+  update public.settings set value = value || jsonb_build_object('bot', p_info), updated_at = now() where key = 'zalo'
+$$;
+revoke all on function public.zalo_inbound(jsonb), public.zalo_server_cfg(), public.zalo_claim(bigint), public.zalo_result(bigint, boolean, text, text),
+  public.zalo_due(int), public.zalo_bot_info(jsonb) from public, anon, authenticated;
+do $$ begin
+  if exists(select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.zalo_inbound(jsonb), public.zalo_server_cfg(), public.zalo_claim(bigint), public.zalo_result(bigint, boolean, text, text),
+      public.zalo_due(int), public.zalo_bot_info(jsonb) to service_role;
+  end if;
+end $$;
+
+-- Lịch 1 phút: gửi tin đến hạn (sau giờ yên lặng / thử lại), dọn tin treo
+create or replace function app.job_zalo() returns void language plpgsql security definer set search_path = public, app as $$
+begin
+  update public.zalo_outbox set status = 'loi', error = 'Không rõ kết quả (máy chủ không phản hồi) — không gửi lại để tránh trùng'
+   where status = 'dang_gui' and claimed_at < now() - interval '10 minutes';
+  if exists(select 1 from public.zalo_outbox where status = 'cho' and send_after <= now()) then perform app.zalo_kick(null); end if;
+end $$;
+select cron.schedule('nt_zalo', '* * * * *', 'select app.job_zalo()');
+
+-- ---------- 5. RPC cho người dùng ----------
+-- Lấy mã liên kết 6 số (15 phút) cho chính mình
+create or replace function public.zalo_link_code() returns jsonb language plpgsql security definer set search_path = public, app, extensions as $$
+declare v_code text; i int := 0;
+begin
+  if not app.is_active() then raise exception 'Chưa đăng nhập'; end if;
+  loop
+    v_code := lpad((floor(random() * 1000000))::int::text, 6, '0'); i := i + 1;
+    exit when not exists(select 1 from app.zalo_codes where code = v_code and profile_id <> auth.uid()) or i > 20;
+  end loop;
+  delete from app.zalo_codes where expires_at < now();
+  insert into app.zalo_codes(profile_id, code, expires_at) values (auth.uid(), v_code, now() + interval '15 minutes')
+    on conflict (profile_id) do update set code = excluded.code, expires_at = excluded.expires_at;
+  return jsonb_build_object('code', v_code, 'expires_at', now() + interval '15 minutes', 'bot', app.zalo_cfg()->'bot');
+end $$;
+-- Tự bật / tắt, chọn loại không nhận
+create or replace function public.zalo_set_my(p_on boolean, p_mute text[] default null) returns void language plpgsql security definer set search_path = public, app as $$
+begin
+  if not exists(select 1 from public.zalo_links where profile_id = auth.uid()) then raise exception 'Bạn chưa liên kết Zalo'; end if;
+  update public.zalo_links set "on" = coalesce(p_on, "on"), mute = coalesce(p_mute, mute) where profile_id = auth.uid();
+end $$;
+-- Hủy liên kết (của mình, hoặc Admin hủy cho người khác)
+create or replace function public.zalo_unlink(p_profile uuid default null) returns void language plpgsql security definer set search_path = public, app as $$
+declare v uuid := coalesce(p_profile, auth.uid());
+begin
+  if not (v = auth.uid() or app.is_admin()) then raise exception 'Chỉ Admin hủy liên kết cho người khác'; end if;
+  delete from public.zalo_links where profile_id = v;
+  perform app.log('ZALO_UNLINK', 'zalo_links', v::text, '{}'::jsonb);
+end $$;
+-- Gửi thử cho chính mình (mọi chế độ)
+create or replace function public.zalo_test_me() returns text language plpgsql security definer set search_path = public, app as $$
+declare l public.zalo_links;
+begin
+  select * into l from public.zalo_links where profile_id = auth.uid();
+  if l.profile_id is null then raise exception 'Bạn chưa liên kết Zalo'; end if;
+  perform app.zalo_enqueue('test', 'test', auth.uid(), l.chat_id, app.name_of(auth.uid()),
+    '✅ ERP Nam Trung: gửi thử thành công lúc ' || to_char(now() at time zone 'Asia/Ho_Chi_Minh', 'HH24:MI DD/MM/YYYY') || '. Thông báo ERP của bạn sẽ đến đây.');
+  return 'Đã xếp tin thử — xem Zalo sau vài giây';
+end $$;
+-- Admin: chặn / mở người nhận
+create or replace function public.zalo_admin_block(p_profile uuid, p_blocked boolean) returns void language plpgsql security definer set search_path = public, app as $$
+begin
+  if not app.is_admin() then raise exception 'Chỉ Admin/BGĐ'; end if;
+  update public.zalo_links set blocked = p_blocked where profile_id = p_profile;
+end $$;
+-- Admin: gửi thử cho 1 người đã liên kết hoặc 1 nhóm
+create or replace function public.zalo_test_to(p_chat text) returns text language plpgsql security definer set search_path = public, app as $$
+declare v_target text; v_rcpt uuid;
+begin
+  if not app.is_admin() then raise exception 'Chỉ Admin/BGĐ'; end if;
+  select profile_id, app.name_of(profile_id) into v_rcpt, v_target from public.zalo_links where chat_id = p_chat;
+  if v_target is null then select coalesce(nullif(title, ''), 'Nhóm ' || right(chat_id, 6)) into v_target from public.zalo_chats where chat_id = p_chat; end if;
+  if v_target is null then raise exception 'Bot chưa thấy cuộc trò chuyện này'; end if;
+  perform app.zalo_enqueue('test', 'test', v_rcpt, p_chat, v_target, '✅ ERP Nam Trung: tin thử từ Admin ' || coalesce(app.name_of(auth.uid()), '') || ' lúc '
+    || to_char(now() at time zone 'Asia/Ho_Chi_Minh', 'HH24:MI DD/MM/YYYY'));
+  return 'Đã xếp tin thử cho ' || v_target;
+end $$;
+-- Admin: đặt tên nhóm, bật / tắt, chọn sự kiện
+create or replace function public.zalo_chat_set(p_chat text, p_title text, p_on boolean, p_events text[]) returns void language plpgsql security definer set search_path = public, app as $$
+begin
+  if not app.is_admin() then raise exception 'Chỉ Admin/BGĐ'; end if;
+  -- kênh riêng (PRIVATE) của người đã liên kết cũng nhận sự kiện được (VD: Giám đốc nhận tóm tắt sáng)
+  update public.zalo_chats set title = nullif(btrim(p_title), ''), "on" = coalesce(p_on, false), events = coalesce(p_events, '{}') where chat_id = p_chat;
+  if not found then raise exception 'Bot chưa thấy cuộc trò chuyện này'; end if;
+end $$;
+create or replace function public.zalo_chat_delete(p_chat text) returns void language plpgsql security definer set search_path = public, app as $$
+begin
+  if not app.is_admin() then raise exception 'Chỉ Admin/BGĐ'; end if;
+  delete from public.zalo_chats where chat_id = p_chat;
+end $$;
+-- Admin: thống kê tháng này (đếm theo loại / trạng thái) + người chưa liên kết
+create or replace function public.zalo_stats() returns jsonb language plpgsql stable security definer set search_path = public, app as $$
+declare m0 timestamptz := date_trunc('month', now() at time zone 'Asia/Ho_Chi_Minh') at time zone 'Asia/Ho_Chi_Minh';
+begin
+  if not app.is_admin() then raise exception 'Chỉ Admin/BGĐ'; end if;
+  return jsonb_build_object(
+    'sent_month', (select count(*) from public.zalo_outbox where status = 'da_gui' and sent_at >= m0),
+    'by_kind', (select coalesce(jsonb_object_agg(k, n), '{}') from (select coalesce(kind, '?') k, count(*) n from public.zalo_outbox where status = 'da_gui' and sent_at >= m0 group by 1) x),
+    'pending', (select count(*) from public.zalo_outbox where status in ('cho','dang_gui')),
+    'errors_7d', (select count(*) from public.zalo_outbox where status = 'loi' and created_at > now() - interval '7 days'),
+    'unlinked', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.full_name) order by p.full_name), '[]') from public.profiles p
+                  where p.status = 'active' and not exists(select 1 from public.zalo_links l where l.profile_id = p.id)));
+end $$;
+
+-- Lưu token bot (thêm khóa zalo_bot_token vào danh sách secret được phép)
+create or replace function public.set_secret(p_key text, p_value text)
+returns void language plpgsql security definer set search_path = public, app as $$
+begin
+  if not app.is_admin() then raise exception 'Chỉ Admin/BGĐ được đổi secret'; end if;
+  if p_key not in ('telegram_bot_token', 'zalo_bot_token') then raise exception 'Secret không hợp lệ'; end if;
+  insert into app.secrets(key, value, updated_by) values (p_key, p_value, auth.uid())
+    on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = auth.uid();
+  perform app.log('SECRET', 'secrets', p_key, jsonb_build_object('changed', true));
+end $$;
+
+revoke all on function public.zalo_link_code(), public.zalo_set_my(boolean, text[]), public.zalo_unlink(uuid), public.zalo_test_me(),
+  public.zalo_admin_block(uuid, boolean), public.zalo_test_to(text), public.zalo_chat_set(text, text, boolean, text[]), public.zalo_chat_delete(text), public.zalo_stats() from public, anon;
+grant execute on function public.zalo_link_code(), public.zalo_set_my(boolean, text[]), public.zalo_unlink(uuid), public.zalo_test_me(),
+  public.zalo_admin_block(uuid, boolean), public.zalo_test_to(text), public.zalo_chat_set(text, text, boolean, text[]), public.zalo_chat_delete(text), public.zalo_stats() to authenticated;
+
+reset search_path;
+
+
+-- >>>>> supabase/migrations/0070_v66.sql
+-- =====================================================================
+-- 0070 · Bản 66 (05/12/2026) — Zalo: tin soạn sẵn cho sale / CSKH chuyển tiếp thẳng cho khách
+--  Khi có HĐ nháp (hoặc HĐ đã ký), thay cho 1 tin thông báo, bot gửi sale (và CSKH đang hỗ trợ sale) 2 tin liền nhau:
+--    ① tin ngắn cho nội bộ: phiếu nào, khách nào, cách chuyển tiếp, nhắn "G <mã phiếu>" khi đã gửi khách;
+--    ② tin GỬI KHÁCH: lời chào, bên mua, MST, tổng tiền, link xem / tải PDF (không cần đăng nhập) — bấm giữ → Chuyển tiếp → nhóm khách.
+--  Link khách: mã ngẫu nhiên (lưu dạng băm), hết hạn sau N ngày; bản nháp đã có bản mới hơn / phiếu hủy thì link báo "đã thay" chứ không mở bản cũ.
+--  Lần mở link đầu tiên ghi vào lịch sử phiếu. Mẫu tin gửi khách Admin sửa được (Cấu hình → Zalo).
+--  Sale nhắn bot "G XHD00012" → ERP ghi "đã gửi khách" (đúng quyền như bấm trên ERP).
+--  Chỉ thêm bảng / hàm; tạo lại zalo_enqueue (thêm tham số), zalo_claim, trg_notif_zalo, bọc zalo_inbound.
+-- =====================================================================
+set search_path = public, app, extensions;
+
+-- ---------- Cấu hình: thêm nhóm "fwd" ----------
+update public.settings set value = value || jsonb_build_object('fwd', jsonb_build_object('nhap', true, 'ky', true, 'days', 30, 'tpl_nhap', '', 'tpl_ky', ''))
+ where key = 'zalo' and not value ? 'fwd';
+
+-- Mẫu mặc định (ô mẫu để trống = dùng mẫu này)
+create or replace function app.zalo_fwd_default(p_kind text) returns text language sql immutable as $$
+  select case when p_kind = 'ky' then
+'Kính gửi Quý khách {ten_kh},
+{cong_ty} gửi Quý khách hóa đơn GTGT số {so_hd} ngày {ngay_hd}:
+• Bên mua: {ten_kh}
+• MST: {mst}
+• Tổng tiền thanh toán: {tong} đ
+📄 Xem / tải hóa đơn: {link}
+(Link xem được trong {so_ngay} ngày.)
+Trân trọng cảm ơn Quý khách!'
+  else
+'Kính gửi Quý khách {ten_kh},
+{cong_ty} gửi Quý khách hóa đơn GTGT bản NHÁP để kiểm tra trước khi phát hành:{ban_cap_nhat}
+• Bên mua: {ten_kh}
+• MST: {mst}
+• Tổng tiền thanh toán: {tong} đ
+📄 Xem / tải HĐ nháp: {link}
+(Link xem được trong {so_ngay} ngày.)
+Quý khách vui lòng kiểm tra thông tin bên mua, tên hàng, số lượng, đơn giá, thành tiền và phản hồi xác nhận giúp {cong_ty}. Sau khi Quý khách xác nhận, {cong_ty} sẽ phát hành hóa đơn chính thức.
+Trân trọng cảm ơn!'
+  end
+$$;
+-- Thay {khóa} bằng giá trị
+create or replace function app.zalo_render(p_tpl text, p_vars jsonb) returns text language plpgsql immutable as $$
+declare k text; r text := coalesce(p_tpl, '');
+begin
+  for k in select jsonb_object_keys(p_vars) loop r := replace(r, '{' || k || '}', coalesce(p_vars->>k, '')); end loop;
+  return r;
+end $$;
+create or replace function app.zalo_money(n numeric) returns text language sql immutable as $$
+  select replace(to_char(round(coalesce(n, 0)), 'FM999,999,999,999,990'), ',', '.')
+$$;
+
+-- ---------- Link xem PDF cho khách ----------
+create table if not exists public.zalo_shares(
+  token_hash text primary key,
+  file_id uuid not null references public.out_invoice_files(id) on delete cascade,
+  invoice_id uuid not null references public.out_invoices(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  opens int not null default 0,
+  first_open_at timestamptz,
+  last_open_at timestamptz
+);
+create index if not exists zalo_shares_file on public.zalo_shares(file_id);
+alter table public.zalo_shares enable row level security;
+revoke all on public.zalo_shares from anon, authenticated;
+
+alter table public.zalo_outbox add column if not exists file_id uuid references public.out_invoice_files(id) on delete set null;
+alter table public.zalo_outbox drop constraint if exists zalo_outbox_source_check;
+alter table public.zalo_outbox add constraint zalo_outbox_source_check check (source in ('notif','event','test','reply','fwd'));
+
+-- ---------- Xếp hàng: thêm file_id + tùy chọn không gọi gửi ngay (để 2 tin đi đúng thứ tự) ----------
+drop function if exists app.zalo_enqueue(text, text, uuid, text, text, text, bigint);
+create function app.zalo_enqueue(p_source text, p_kind text, p_recipient uuid, p_chat text, p_target text, p_text text,
+  p_notif bigint default null, p_file uuid default null, p_kick boolean default true)
+returns int language plpgsql security definer set search_path = public, app as $$
+declare c jsonb := app.zalo_cfg(); v_mode text := c->>'mode'; v_after timestamptz; v_id bigint; n int := 0; t record;
+begin
+  if coalesce(p_chat, '') = '' or coalesce(btrim(p_text), '') = '' then return 0; end if;
+  v_after := case when p_source in ('test','reply') then now() else app.zalo_send_after(c) end;
+  if p_source in ('test','reply') or v_mode = 'live' then
+    insert into public.zalo_outbox(source, kind, recipient_id, target, chat_id, notif_id, file_id, text, send_after)
+    values (p_source, p_kind, p_recipient, p_target, p_chat, p_notif, p_file, left(p_text, 1990), v_after) returning id into v_id;
+    if p_kick and v_after <= now() then perform app.zalo_kick(v_id); end if;
+    return 1;
+  elsif v_mode = 'test' then
+    for t in select l.chat_id, l.profile_id from public.zalo_links l
+              where l.profile_id in (select (x #>> '{}')::uuid from jsonb_array_elements(coalesce(c->'testers', '[]')) x) and not l.blocked order by l.profile_id loop
+      insert into public.zalo_outbox(source, kind, recipient_id, target, chat_id, is_test, notif_id, file_id, text, send_after)
+      values (p_source, p_kind, p_recipient, p_target, t.chat_id, true, p_notif, p_file,
+              left('🧪 THỬ NGHIỆM — chạy thật sẽ gửi cho: ' || coalesce(p_target, '?') || E'\n────────\n' || p_text, 1990), v_after) returning id into v_id;
+      if p_kick and v_after <= now() then perform app.zalo_kick(v_id); end if;
+      n := n + 1;
+    end loop;
+    return n;
+  end if;
+  return 0;
+end $$;
+
+-- ---------- Có file HĐ (nháp / đã ký) → 2 tin cho sale + CSKH ----------
+create or replace function app.trg_out_file_zalo() returns trigger language plpgsql security definer set search_path = public, app, extensions as $$
+declare c jsonb; f jsonb; v public.out_invoices; v_base text; v_tok text; v_link text; v_days int; v_vars jsonb; v_cust text; v_note text;
+        v_cty text; r uuid; l public.zalo_links; n int := 0; v_rcpts uuid[];
+begin
+  c := app.zalo_cfg(); f := coalesce(c->'fwd', '{}');
+  if c->>'mode' not in ('test','live') or not coalesce((f->>new.kind)::boolean, false) then return null; end if;
+  v_base := replace(coalesce(app.setting('push')->>'url', ''), '/functions/v1/push', '/functions/v1/zalo');
+  if v_base not like '%/functions/v1/zalo' then return null; end if;   -- chưa có hàm máy chủ → giữ thông báo thường
+  select * into v from public.out_invoices where id = new.invoice_id;
+  if v.id is null or v.sale_id is null then return null; end if;
+
+  v_days := greatest(1, least(90, coalesce((f->>'days')::int, 30)));
+  v_tok := encode(gen_random_bytes(12), 'hex');
+  insert into public.zalo_shares(token_hash, file_id, invoice_id, expires_at)
+  values (encode(digest(v_tok, 'sha256'), 'hex'), new.id, v.id, now() + make_interval(days => v_days));
+  v_link := v_base || '?f=' || v_tok;
+  v_cty := coalesce(nullif(app.setting('company')->>'short', ''), 'Nam Trung');
+  v_vars := jsonb_build_object('ten_kh', coalesce(nullif(btrim(v.buyer_name), ''), 'Quý khách'), 'mst', coalesce(nullif(btrim(coalesce(new.mst, v.tax_code)), ''), '—'),
+    'tong', app.zalo_money(new.tong), 'link', v_link, 'so_ngay', v_days, 'cong_ty', v_cty, 'ma_phieu', v.code,
+    'so_hd', coalesce(new.so_hd, v.so_hd, ''), 'ngay_hd', coalesce(to_char(coalesce(new.ngay, v.ngay_hd), 'DD/MM/YYYY'), ''),
+    'ban_cap_nhat', case when new.kind = 'nhap' and new.version > 1 then E'\n(Bản cập nhật lần ' || new.version || ' — thay cho bản đã gửi trước.)' else '' end);
+  v_cust := app.zalo_render(coalesce(nullif(btrim(f->>('tpl_' || new.kind)), ''), app.zalo_fwd_default(new.kind)), v_vars);
+  v_note := '📤 ' || case when new.kind = 'ky' then 'HĐ đã ký số ' || coalesce(new.so_hd, '') else 'HĐ nháp v' || new.version end
+    || ' · ' || v.code || ' · ' || coalesce(v.buyer_name, '') || E'\nTổng ' || app.zalo_money(new.tong) || ' đ'
+    || E'\n⬇️ Tin ngay dưới là tin gửi khách: bấm giữ → Chuyển tiếp → chọn nhóm khách.'
+    || E'\nGửi xong nhắn bot: G ' || v.code || ' (ERP ghi "đã gửi khách").';
+
+  v_rcpts := array_remove(array[v.sale_id, app.cskh_for(v.sale_id)], null);
+  foreach r in array (select array_agg(distinct x) from unnest(v_rcpts) x) loop
+    select * into l from public.zalo_links where profile_id = r;
+    if c->>'mode' = 'live' and (l.profile_id is null or not l."on" or l.blocked or 'acc' = any(l.mute)) then continue; end if;
+    if c->>'mode' = 'test' and l.profile_id is not null and (not l."on" or l.blocked or 'acc' = any(l.mute)) then continue; end if;
+    perform app.zalo_enqueue('fwd', 'fwd_' || new.kind, r, coalesce(l.chat_id, '-'),
+      coalesce(app.name_of(r), '?') || case when l.profile_id is null then ' (chưa liên kết Zalo)' else '' end, v_note, null, new.id, false);
+    perform app.zalo_enqueue('fwd', 'fwd_' || new.kind, r, coalesce(l.chat_id, '-'),
+      coalesce(app.name_of(r), '?') || case when l.profile_id is null then ' (chưa liên kết Zalo)' else '' end, v_cust, null, new.id, false);
+    n := n + 1;
+  end loop;
+  -- thông báo "Đã có HĐ nháp / HĐ đã ký" của phiếu này trong cùng giao dịch không nhắn Zalo nữa (đã có tin chuyển tiếp)
+  perform set_config('nt.zalo_fwd', coalesce(nullif(current_setting('nt.zalo_fwd', true), ''), ',') || v.id::text || ',', true);
+  if n > 0 and app.zalo_send_after(c) <= now() then perform app.zalo_kick(null); end if;   -- gửi theo thứ tự id
+  return null;
+exception when others then
+  return null;   -- Zalo lỗi không bao giờ chặn việc gắn file HĐ
+end $$;
+drop trigger if exists out_file_zalo on public.out_invoice_files;
+create trigger out_file_zalo after insert on public.out_invoice_files for each row execute function app.trg_out_file_zalo();
+
+-- Thông báo ERP → Zalo: bỏ thông báo HĐ đã có tin chuyển tiếp (cùng giao dịch)
+create or replace function app.trg_notif_zalo() returns trigger language plpgsql security definer set search_path = public, app as $$
+declare c jsonb; l public.zalo_links; v_inv text;
+begin
+  c := app.zalo_cfg();
+  if c->>'mode' not in ('test','live') then return null; end if;
+  if not coalesce(c->'kinds', '[]') ? new.kind then return null; end if;
+  v_inv := substring(coalesce(new.link, '') from 'inv=([0-9a-f-]{36})');
+  if new.kind = 'acc' and v_inv is not null and position(',' || v_inv || ',' in coalesce(current_setting('nt.zalo_fwd', true), '')) > 0 then return null; end if;
+  select * into l from public.zalo_links where profile_id = new.recipient_id;
+  if c->>'mode' = 'live' and (l.profile_id is null or not l."on" or l.blocked or new.kind = any(l.mute)) then return null; end if;
+  if c->>'mode' = 'test' and l.profile_id is not null and (not l."on" or l.blocked or new.kind = any(l.mute)) then return null; end if;
+  perform app.zalo_enqueue('notif', new.kind, new.recipient_id, coalesce(l.chat_id, '-'),
+    coalesce(app.name_of(new.recipient_id), '?') || case when l.profile_id is null then ' (chưa liên kết Zalo)' else '' end,
+    app.zalo_notif_text(new, c->>'app_url'), new.id);
+  return null;
+exception when others then
+  return null;
+end $$;
+
+-- Nhận tin để gửi: tin chuyển tiếp mà file đã được đánh dấu gửi khách trên ERP (khi hẹn gửi sau) thì bỏ
+create or replace function public.zalo_claim(p_id bigint) returns jsonb language plpgsql security definer set search_path = public, app as $$
+declare o public.zalo_outbox; c jsonb := app.zalo_cfg(); v_why text; v_month int;
+begin
+  select * into o from public.zalo_outbox where id = p_id and status = 'cho' and send_after <= now() for update skip locked;
+  if o.id is null then return null; end if;
+  if o.source in ('notif','event','fwd') then
+    if c->>'mode' not in ('test','live') then v_why := 'Zalo đã tắt trước giờ gửi';
+    elsif o.is_test and c->>'mode' = 'live' then v_why := 'Tin thử — đã chuyển sang chạy thật';
+    elsif not o.is_test and c->>'mode' = 'test' then v_why := 'Đang chế độ thử nghiệm';
+    elsif o.source = 'notif' and coalesce((c->>'skip_read')::boolean, true)
+          and exists(select 1 from public.notifications n where n.id = o.notif_id and n.read_at is not null) then v_why := 'Người nhận đã xem trên ERP';
+    elsif o.source = 'fwd' and exists(select 1 from public.out_invoice_files x where x.id = o.file_id and x.sent_at is not null) then v_why := 'Đã gửi khách trên ERP';
+    elsif o.source = 'fwd' and exists(select 1 from public.out_invoice_files x join public.out_invoice_files y on y.invoice_id = x.invoice_id and y.kind = x.kind and y.version > x.version
+                                       where x.id = o.file_id) then v_why := 'Đã có bản mới hơn';
+    end if;
+  end if;
+  if v_why is null and o.source <> 'reply' then
+    select count(*) into v_month from public.zalo_outbox
+     where status = 'da_gui' and sent_at >= (date_trunc('month', now() at time zone 'Asia/Ho_Chi_Minh') at time zone 'Asia/Ho_Chi_Minh');
+    if v_month >= coalesce((c->>'cap')::int, 2800) then v_why := 'Đã chạm trần ' || (c->>'cap') || ' tin/tháng'; end if;
+  end if;
+  if v_why is not null then
+    update public.zalo_outbox set status = 'bo_qua', error = v_why where id = o.id; return null;
+  end if;
+  update public.zalo_outbox set status = 'dang_gui', attempts = attempts + 1, claimed_at = now() where id = o.id;
+  return jsonb_build_object('id', o.id, 'chat_id', o.chat_id, 'text', o.text);
+end $$;
+
+-- ---------- Khách mở link (hàm máy chủ gọi) ----------
+-- Trả {ok, ticket, drive_url, file_name} hoặc {ok:false, msg} (chữ hiện cho khách)
+create or replace function public.zalo_share_open(p_token text) returns jsonb language plpgsql security definer set search_path = public, app, extensions as $$
+declare s public.zalo_shares; fl public.out_invoice_files; v public.out_invoices; v_url text := app.setting('drive')->>'url'; v_cty text;
+begin
+  v_cty := coalesce(nullif(app.setting('company')->>'short', ''), 'Nam Trung');
+  select * into s from public.zalo_shares where token_hash = encode(digest(coalesce(p_token, ''), 'sha256'), 'hex') for update;
+  if s.token_hash is null then return jsonb_build_object('ok', false, 'msg', 'Link không đúng. Vui lòng liên hệ nhân viên ' || v_cty || ' để nhận lại hóa đơn.'); end if;
+  if s.expires_at < now() then return jsonb_build_object('ok', false, 'msg', 'Link đã hết hạn. Vui lòng liên hệ nhân viên ' || v_cty || ' để nhận lại hóa đơn.'); end if;
+  select * into fl from public.out_invoice_files where id = s.file_id;
+  select * into v from public.out_invoices where id = s.invoice_id;
+  if v.status = 'huy' then return jsonb_build_object('ok', false, 'msg', 'Hóa đơn này đã hủy. Vui lòng liên hệ nhân viên ' || v_cty || '.'); end if;
+  if exists(select 1 from public.out_invoice_files y where y.invoice_id = fl.invoice_id and y.kind = fl.kind and y.version > fl.version) then
+    return jsonb_build_object('ok', false, 'msg', 'Bản ' || case when fl.kind = 'ky' then 'hóa đơn' else 'nháp' end || ' này đã được thay bằng bản mới hơn. Vui lòng xem bản mới ' || v_cty || ' vừa gửi.'); end if;
+  if coalesce(v_url, '') = '' then return jsonb_build_object('ok', false, 'msg', 'Hệ thống lưu trữ chưa sẵn sàng. Vui lòng liên hệ nhân viên ' || v_cty || '.'); end if;
+  update public.zalo_shares set opens = opens + 1, first_open_at = coalesce(first_open_at, now()), last_open_at = now() where token_hash = s.token_hash;
+  if s.first_open_at is null then
+    insert into public.out_events(invoice_id, action, note, data) values (v.id, 'zalo_open',
+      'Link ' || case when fl.kind = 'ky' then 'HĐ đã ký' else 'HĐ nháp v' || fl.version end || ' gửi qua Zalo được mở lần đầu', jsonb_build_object('kind', fl.kind, 'version', fl.version));
+  end if;
+  return jsonb_build_object('ok', true, 'ticket', app.drive_new_ticket('view', fl.id, null, interval '2 minutes'), 'drive_url', v_url,
+    'file_name', coalesce(nullif(fl.file_name, ''), case when fl.kind = 'ky' then 'HoaDon_' || coalesce(fl.so_hd, v.code) else 'HoaDonNhap_' || v.code end || '.pdf'));
+end $$;
+
+-- ---------- Sale nhắn bot "G <mã phiếu>" → đã gửi khách ----------
+create or replace function app.zalo_mark_sent(p_profile uuid, p_code text) returns text language plpgsql security definer set search_path = public, app as $$
+declare v public.out_invoices; fl public.out_invoice_files; n int; q text := upper(btrim(coalesce(p_code, '')));
+begin
+  if q = '' then return 'Nhắn kèm mã phiếu, VD: G XHD00012'; end if;
+  select * into v from public.out_invoices where upper(code) = q;
+  if v.id is null then
+    select count(*) into n from public.out_invoices where upper(code) like '%' || q and status in ('da_nhap','xac_nhan_ky','da_ky');
+    if n = 1 then select * into v from public.out_invoices where upper(code) like '%' || q and status in ('da_nhap','xac_nhan_ky','da_ky'); end if;
+  end if;
+  if v.id is null then return '❌ Không thấy phiếu "' || p_code || '". Nhắn đúng mã phiếu, VD: G XHD00012'; end if;
+  perform set_config('request.jwt.claim.sub', p_profile::text, true); perform set_config('nt.scope', '', true);
+  if not (app.is_acc() or app.in_tree(v.sale_id) or app.cskh_for(v.sale_id) = p_profile) then
+    perform set_config('request.jwt.claim.sub', '', true); return '⛔ Bạn không phụ trách phiếu ' || v.code || '.'; end if;
+  -- bản mới nhất chưa gửi: ưu tiên HĐ đã ký, rồi nháp
+  select * into fl from public.out_invoice_files f where f.invoice_id = v.id and f.sent_at is null
+     and f.version = (select max(x.version) from public.out_invoice_files x where x.invoice_id = v.id and x.kind = f.kind)
+   order by (f.kind = 'ky') desc limit 1;
+  if fl.id is null then perform set_config('request.jwt.claim.sub', '', true); return 'ℹ️ Phiếu ' || v.code || ' không còn bản nào chưa gửi khách.'; end if;
+  if app.cskh_for(v.sale_id) = p_profile and not (app.is_acc() or app.in_tree(v.sale_id)) then
+    update public.out_invoice_files set sent_at = now(), sent_by = p_profile where id = fl.id;
+    insert into public.out_events(invoice_id, action, note, data, actor) values (v.id, 'sent', 'Đã gửi khách ' || case fl.kind when 'ky' then 'HĐ đã ký' else 'bản nháp v' || fl.version end || ' (CSKH, qua Zalo)', jsonb_build_object('kind', fl.kind, 'version', fl.version), p_profile);
+  else
+    perform public.out_file_sent(fl.id);
+    update public.out_events set note = note || ' (qua Zalo)' where id = (select max(id) from public.out_events where invoice_id = v.id and action = 'sent');
+  end if;
+  perform set_config('request.jwt.claim.sub', '', true);
+  return '✅ Đã ghi nhận gửi khách ' || case fl.kind when 'ky' then 'HĐ đã ký' else 'HĐ nháp v' || fl.version end || ' · ' || v.code || ' · ' || coalesce(v.buyer_name, '');
+end $$;
+
+-- Bọc hàm nhận tin bản 65: thêm lệnh G <mã phiếu>
+alter function public.zalo_inbound(jsonb) rename to zalo_inbound_v65;
+alter function public.zalo_inbound_v65(jsonb) set schema app;
+create function public.zalo_inbound(p_update jsonb) returns jsonb language plpgsql security definer set search_path = public, app as $$
+declare u jsonb := coalesce(p_update->'result', p_update); m jsonb; v_chat text; v_text text; l public.zalo_links; v_cmd text[]; v_reply text; v_rid bigint;
+begin
+  if jsonb_typeof(u) = 'array' then u := u->0; end if;
+  m := coalesce(u->'message', u);
+  v_chat := m->'chat'->>'id'; v_text := btrim(coalesce(m->>'text', ''));
+  v_cmd := regexp_match(v_text, '^(?:g|gửi|gui|đã gửi|da gui|dg)\s+(\S+)\s*$', 'i');
+  if v_cmd is null or upper(coalesce(m->'chat'->>'chat_type', 'PRIVATE')) <> 'PRIVATE' or coalesce((m->'from'->>'is_bot')::boolean, false) then
+    return app.zalo_inbound_v65(p_update);
+  end if;
+  select * into l from public.zalo_links where chat_id = v_chat;
+  if l.profile_id is null then return app.zalo_inbound_v65(p_update); end if;
+  update public.zalo_chats set last_seen = now(), last_text = left(v_text, 300) where chat_id = v_chat;
+  v_reply := app.zalo_mark_sent(l.profile_id, v_cmd[1]);
+  insert into public.zalo_outbox(source, kind, recipient_id, target, chat_id, text)
+  values ('reply', 'reply', l.profile_id, coalesce(l.zalo_name, v_chat), v_chat, v_reply) returning id into v_rid;
+  return jsonb_build_object('reply_id', v_rid);
+end $$;
+
+revoke all on function public.zalo_inbound(jsonb), public.zalo_share_open(text), app.zalo_inbound_v65(jsonb), app.zalo_mark_sent(uuid, text) from public, anon, authenticated;
+revoke all on function public.zalo_claim(bigint) from public, anon, authenticated;
+do $$ begin
+  if exists(select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.zalo_inbound(jsonb), public.zalo_share_open(text), public.zalo_claim(bigint) to service_role;
+  end if;
+end $$;
+
+-- Xem trước mẫu tin gửi khách (Admin, dữ liệu mẫu)
+create or replace function public.zalo_fwd_preview(p_kind text, p_tpl text) returns text language plpgsql stable security definer set search_path = public, app as $$
+begin
+  if not app.is_admin() then raise exception 'Chỉ Admin/BGĐ'; end if;
+  return app.zalo_render(coalesce(nullif(btrim(p_tpl), ''), app.zalo_fwd_default(p_kind)), jsonb_build_object(
+    'ten_kh', 'CÔNG TY TNHH THƯƠNG MẠI ABC', 'mst', '0101234567', 'tong', app.zalo_money(125600000), 'link', 'https://…/functions/v1/zalo?f=…',
+    'so_ngay', coalesce((app.zalo_cfg()->'fwd'->>'days')::int, 30), 'cong_ty', coalesce(nullif(app.setting('company')->>'short', ''), 'Nam Trung'),
+    'ma_phieu', 'XHD00012', 'so_hd', '00000123', 'ngay_hd', to_char(app.vn_today(), 'DD/MM/YYYY'), 'ban_cap_nhat', ''));
+end $$;
+create or replace function public.zalo_fwd_default_tpl(p_kind text) returns text language sql immutable as $$ select app.zalo_fwd_default(p_kind) $$;
+revoke all on function public.zalo_fwd_preview(text, text), public.zalo_fwd_default_tpl(text) from public, anon;
+grant execute on function public.zalo_fwd_preview(text, text), public.zalo_fwd_default_tpl(text) to authenticated;
+
+reset search_path;
+
+
+-- >>>>> supabase/migrations/0071_v67.sql
+-- =====================================================================
+-- 0071 · Bản 67 (05/12/2026) — Nút "Gửi khách (Zalo)" gửi thẳng file PDF + lời nhắn; nhớ nhóm Zalo của khách; bot chỉ gửi tin chuyển tiếp; siết bảo mật bot
+--  1. Sale / CSKH bấm "📤 Gửi khách (Zalo)" ngay trên dòng phiếu (không cần mở HĐ): ERP chuẩn bị file PDF + lời nhắn soạn sẵn,
+--     nhắc đúng nhóm Zalo của khách (đã lưu) → bấm Chia sẻ → chọn nhóm → xác nhận "đã gửi" → ERP ghi đã gửi khách.
+--     Nhóm Zalo lưu theo khách (customers) hoặc pháp nhân (out_buyers) nếu phiếu chưa gắn khách — sau này dùng cho gửi tự động.
+--  2. Mẫu tin có ô {xem_hd}: tin gửi kèm file → "📎 File PDF … gửi kèm"; tin bot → link xem / tải PDF.
+--  3. Bot: có HĐ chỉ gửi 1 tin (tin gửi khách để chuyển tiếp), bỏ tin nội bộ.
+--  4. Bảo mật bot: lệnh G trả cùng 1 câu cho "không có phiếu" và "không phụ trách" (không dò được mã phiếu / khách của người khác),
+--     tìm theo đuôi mã chỉ trong phạm vi người nhắn; chặn dò mã liên kết toàn hệ thống (> 30 lần sai / 10 phút → tạm khóa liên kết).
+-- =====================================================================
+set search_path = public, app, extensions;
+
+alter table public.customers add column if not exists zalo_group_name text;
+alter table public.customers add column if not exists zalo_group_link text;
+alter table public.out_buyers add column if not exists zalo_group_name text;
+alter table public.out_buyers add column if not exists zalo_group_link text;
+
+-- ---------- Mẫu mặc định mới (ô {xem_hd}) ----------
+create or replace function app.zalo_fwd_default(p_kind text) returns text language sql immutable as $$
+  select case when p_kind = 'ky' then
+'Kính gửi Quý khách {ten_kh},
+{cong_ty} gửi Quý khách hóa đơn GTGT số {so_hd} ngày {ngay_hd}:
+• Bên mua: {ten_kh}
+• MST: {mst}
+• Tổng tiền thanh toán: {tong} đ
+{xem_hd}
+Trân trọng cảm ơn Quý khách!'
+  else
+'Kính gửi Quý khách {ten_kh},
+{cong_ty} gửi Quý khách hóa đơn GTGT bản NHÁP để kiểm tra trước khi phát hành:{ban_cap_nhat}
+• Bên mua: {ten_kh}
+• MST: {mst}
+• Tổng tiền thanh toán: {tong} đ
+{xem_hd}
+Quý khách vui lòng kiểm tra thông tin bên mua, tên hàng, số lượng, đơn giá, thành tiền và phản hồi xác nhận giúp {cong_ty}. Sau khi Quý khách xác nhận, {cong_ty} sẽ phát hành hóa đơn chính thức.
+Trân trọng cảm ơn!'
+  end
+$$;
+
+-- Dựng tin gửi khách cho 1 file HĐ. p_mode: 'file' (gửi kèm PDF) | 'link' (bot, chỉ có link). Tạo link xem mới (mã chỉ lưu băm).
+create or replace function app.zalo_cust_text(p_file uuid, p_mode text) returns jsonb language plpgsql security definer set search_path = public, app, extensions as $$
+declare fl public.out_invoice_files; v public.out_invoices; f jsonb := coalesce(app.zalo_cfg()->'fwd', '{}'); v_base text; v_tok text; v_link text := ''; v_days int; v_vars jsonb; v_xem text;
+begin
+  select * into fl from public.out_invoice_files where id = p_file;
+  select * into v from public.out_invoices where id = fl.invoice_id;
+  if fl.id is null or v.id is null then return null; end if;
+  v_days := greatest(1, least(90, coalesce((f->>'days')::int, 30)));
+  v_base := replace(coalesce(app.setting('push')->>'url', ''), '/functions/v1/push', '/functions/v1/zalo');
+  if v_base like '%/functions/v1/zalo' then
+    v_tok := encode(gen_random_bytes(12), 'hex');
+    insert into public.zalo_shares(token_hash, file_id, invoice_id, expires_at)
+    values (encode(digest(v_tok, 'sha256'), 'hex'), fl.id, v.id, now() + make_interval(days => v_days));
+    v_link := v_base || '?f=' || v_tok;
+  end if;
+  v_xem := case when p_mode = 'file' then '📎 File PDF ' || case when fl.kind = 'ky' then 'hóa đơn' else 'hóa đơn nháp' end || ' gửi kèm tin này.'
+                when v_link <> '' then '📄 Xem / tải ' || case when fl.kind = 'ky' then 'hóa đơn' else 'HĐ nháp' end || ': ' || v_link || E'\n(Link xem được trong ' || v_days || ' ngày.)'
+                else '' end;
+  v_vars := jsonb_build_object('ten_kh', coalesce(nullif(btrim(v.buyer_name), ''), 'Quý khách'), 'mst', coalesce(nullif(btrim(coalesce(fl.mst, v.tax_code)), ''), '—'),
+    'tong', app.zalo_money(fl.tong), 'link', v_link, 'so_ngay', v_days, 'cong_ty', coalesce(nullif(app.setting('company')->>'short', ''), 'Nam Trung'), 'ma_phieu', v.code,
+    'so_hd', coalesce(fl.so_hd, v.so_hd, ''), 'ngay_hd', coalesce(to_char(coalesce(fl.ngay, v.ngay_hd), 'DD/MM/YYYY'), ''), 'xem_hd', v_xem,
+    'ban_cap_nhat', case when fl.kind = 'nhap' and fl.version > 1 then E'\n(Bản cập nhật lần ' || fl.version || ' — thay cho bản đã gửi trước.)' else '' end);
+  return jsonb_build_object('text', app.zalo_render(coalesce(nullif(btrim(f->>('tpl_' || fl.kind)), ''), app.zalo_fwd_default(fl.kind)), v_vars), 'link', v_link);
+end $$;
+
+-- ---------- Bot: có HĐ → chỉ 1 tin (tin gửi khách) ----------
+create or replace function app.trg_out_file_zalo() returns trigger language plpgsql security definer set search_path = public, app, extensions as $$
+declare c jsonb; f jsonb; v public.out_invoices; r uuid; l public.zalo_links; n int := 0; m jsonb;
+begin
+  c := app.zalo_cfg(); f := coalesce(c->'fwd', '{}');
+  if c->>'mode' not in ('test','live') or not coalesce((f->>new.kind)::boolean, false) then return null; end if;
+  if replace(coalesce(app.setting('push')->>'url', ''), '/functions/v1/push', '/functions/v1/zalo') not like '%/functions/v1/zalo' then return null; end if;
+  select * into v from public.out_invoices where id = new.invoice_id;
+  if v.id is null or v.sale_id is null then return null; end if;
+  m := app.zalo_cust_text(new.id, 'link');
+  if coalesce(m->>'link', '') = '' then return null; end if;
+  foreach r in array (select array_agg(distinct x) from unnest(array_remove(array[v.sale_id, app.cskh_for(v.sale_id)], null)) x) loop
+    select * into l from public.zalo_links where profile_id = r;
+    if c->>'mode' = 'live' and (l.profile_id is null or not l."on" or l.blocked or 'acc' = any(l.mute)) then continue; end if;
+    if c->>'mode' = 'test' and l.profile_id is not null and (not l."on" or l.blocked or 'acc' = any(l.mute)) then continue; end if;
+    perform app.zalo_enqueue('fwd', 'fwd_' || new.kind, r, coalesce(l.chat_id, '-'),
+      coalesce(app.name_of(r), '?') || case when l.profile_id is null then ' (chưa liên kết Zalo)' else '' end, m->>'text', null, new.id, true);
+    n := n + 1;
+  end loop;
+  perform set_config('nt.zalo_fwd', coalesce(nullif(current_setting('nt.zalo_fwd', true), ''), ',') || v.id::text || ',', true);
+  return null;
+exception when others then
+  return null;
+end $$;
+
+-- ---------- Nút "Gửi khách (Zalo)" ----------
+-- Gói gửi khách: file mới nhất (đã ký ưu tiên, hoặc theo p_kind) + lời nhắn kèm file + nhóm Zalo đã lưu
+create or replace function public.zalo_customer_pack(p_invoice uuid, p_kind text default null) returns jsonb
+language plpgsql security definer set search_path = public, app as $$
+declare v public.out_invoices; fl public.out_invoice_files; m jsonb; g_name text; g_link text; g_src text;
+begin
+  select * into v from public.out_invoices where id = p_invoice;
+  if v.id is null or not (app.is_acc() or app.in_tree(v.sale_id)) then raise exception 'Không có quyền với phiếu này'; end if;
+  select * into fl from public.out_invoice_files f where f.invoice_id = v.id and (p_kind is null or f.kind = p_kind)
+     and f.version = (select max(x.version) from public.out_invoice_files x where x.invoice_id = v.id and x.kind = f.kind)
+   order by (f.kind = 'ky') desc limit 1;
+  if fl.id is null then raise exception 'Phiếu % chưa có file HĐ để gửi khách', v.code; end if;
+  m := app.zalo_cust_text(fl.id, 'file');
+  if v.customer_id is not null then select zalo_group_name, zalo_group_link, 'khach' into g_name, g_link, g_src from public.customers where id = v.customer_id; end if;
+  if g_name is null and v.buyer_id is not null then select zalo_group_name, zalo_group_link, 'phap_nhan' into g_name, g_link, g_src from public.out_buyers where id = v.buyer_id; end if;
+  return jsonb_build_object('file_id', fl.id, 'kind', fl.kind, 'version', fl.version, 'sent_at', fl.sent_at, 'file_name', fl.file_name, 'tong', fl.tong,
+    'code', v.code, 'buyer_name', v.buyer_name, 'mst', coalesce(fl.mst, v.tax_code), 'so_hd', coalesce(fl.so_hd, v.so_hd), 'text', m->>'text', 'group_name', g_name, 'group_link', g_link,
+    'group_target', case when v.customer_id is not null then 'khach' when v.buyer_id is not null then 'phap_nhan' end);
+end $$;
+
+-- Lưu nhóm Zalo của khách (theo khách, chưa gắn khách thì theo pháp nhân)
+create or replace function public.zalo_group_set(p_invoice uuid, p_name text, p_link text default null) returns void
+language plpgsql security definer set search_path = public, app as $$
+declare v public.out_invoices; n text := nullif(btrim(p_name), ''); k text := nullif(btrim(p_link), '');
+begin
+  select * into v from public.out_invoices where id = p_invoice;
+  if v.id is null or not (app.is_acc() or app.in_tree(v.sale_id)) then raise exception 'Không có quyền với phiếu này'; end if;
+  if k is not null and k !~* '^https?://(zalo\.me|chat\.zalo\.me)/' then raise exception 'Link nhóm phải là link Zalo (zalo.me/g/…)'; end if;
+  if v.customer_id is not null then update public.customers set zalo_group_name = left(n, 200), zalo_group_link = left(k, 300) where id = v.customer_id;
+  elsif v.buyer_id is not null then update public.out_buyers set zalo_group_name = left(n, 200), zalo_group_link = left(k, 300) where id = v.buyer_id;
+  else raise exception 'Phiếu chưa gắn khách / pháp nhân — chưa lưu được nhóm'; end if;
+  insert into public.out_events(invoice_id, action, note, data) values (v.id, 'zalo_group', 'Lưu nhóm Zalo khách: ' || coalesce(n, '(xóa)'), jsonb_build_object('name', n, 'link', k));
+end $$;
+revoke all on function public.zalo_customer_pack(uuid, text), public.zalo_group_set(uuid, text, text) from public, anon;
+grant execute on function public.zalo_customer_pack(uuid, text), public.zalo_group_set(uuid, text, text) to authenticated;
+revoke all on function app.zalo_cust_text(uuid, text) from public, anon, authenticated;
+
+-- Xem trước mẫu: thêm {xem_hd}
+create or replace function public.zalo_fwd_preview(p_kind text, p_tpl text) returns text language plpgsql stable security definer set search_path = public, app as $$
+begin
+  if not app.is_admin() then raise exception 'Chỉ Admin/BGĐ'; end if;
+  return app.zalo_render(coalesce(nullif(btrim(p_tpl), ''), app.zalo_fwd_default(p_kind)), jsonb_build_object(
+    'ten_kh', 'CÔNG TY TNHH THƯƠNG MẠI ABC', 'mst', '0101234567', 'tong', app.zalo_money(125600000), 'link', 'https://…/functions/v1/zalo?f=…',
+    'so_ngay', coalesce((app.zalo_cfg()->'fwd'->>'days')::int, 30), 'cong_ty', coalesce(nullif(app.setting('company')->>'short', ''), 'Nam Trung'),
+    'ma_phieu', 'XHD00012', 'so_hd', '00000123', 'ngay_hd', to_char(app.vn_today(), 'DD/MM/YYYY'), 'ban_cap_nhat', '',
+    'xem_hd', '📎 File PDF ' || case when p_kind = 'ky' then 'hóa đơn' else 'hóa đơn nháp' end || ' gửi kèm tin này.  (Tin bot: dòng này là link xem / tải PDF.)'));
+end $$;
+
+-- ---------- Bảo mật bot ----------
+-- Lệnh G: chỉ tìm trong các phiếu người nhắn được xem; không có / không phụ trách → cùng 1 câu trả lời
+create or replace function app.zalo_mark_sent(p_profile uuid, p_code text) returns text language plpgsql security definer set search_path = public, app as $$
+declare v public.out_invoices; fl public.out_invoice_files; n int; q text := upper(btrim(coalesce(p_code, ''))); v_scope uuid[]; v_acc boolean;
+        nf text := '❌ Không thấy phiếu "' || left(coalesce(p_code, ''), 30) || '" trong các phiếu bạn phụ trách. Nhắn đúng mã phiếu, VD: G XHD00012';
+begin
+  if q = '' then return 'Nhắn kèm mã phiếu, VD: G XHD00012'; end if;
+  perform set_config('request.jwt.claim.sub', p_profile::text, true); perform set_config('nt.scope', '', true);
+  v_acc := app.is_acc(); v_scope := app.my_scope();
+  select * into v from public.out_invoices i where upper(i.code) = q and (v_acc or i.sale_id = any(v_scope));
+  if v.id is null and length(q) >= 3 then
+    select count(*) into n from public.out_invoices i where upper(i.code) like '%' || q and i.status in ('da_nhap','xac_nhan_ky','da_ky') and (v_acc or i.sale_id = any(v_scope));
+    if n = 1 then select * into v from public.out_invoices i where upper(i.code) like '%' || q and i.status in ('da_nhap','xac_nhan_ky','da_ky') and (v_acc or i.sale_id = any(v_scope)); end if;
+  end if;
+  if v.id is null then perform set_config('request.jwt.claim.sub', '', true); return nf; end if;
+  select * into fl from public.out_invoice_files f where f.invoice_id = v.id and f.sent_at is null
+     and f.version = (select max(x.version) from public.out_invoice_files x where x.invoice_id = v.id and x.kind = f.kind)
+   order by (f.kind = 'ky') desc limit 1;
+  if fl.id is null then perform set_config('request.jwt.claim.sub', '', true); return 'ℹ️ Phiếu ' || v.code || ' không còn bản nào chưa gửi khách.'; end if;
+  perform public.out_file_sent(fl.id);
+  update public.out_events set note = note || ' (qua Zalo)' where id = (select max(id) from public.out_events where invoice_id = v.id and action = 'sent');
+  perform set_config('request.jwt.claim.sub', '', true);
+  return '✅ Đã ghi nhận gửi khách ' || case fl.kind when 'ky' then 'HĐ đã ký' else 'HĐ nháp v' || fl.version end || ' · ' || v.code || ' · ' || coalesce(v.buyer_name, '');
+end $$;
+revoke all on function app.zalo_mark_sent(uuid, text) from public, anon, authenticated;
+
+-- Chặn dò mã liên kết toàn hệ thống: > 30 lần nhập sai mã trong 10 phút (mọi Zalo cộng lại) → tạm khóa liên kết
+create or replace function public.zalo_inbound(p_update jsonb) returns jsonb language plpgsql security definer set search_path = public, app as $$
+declare u jsonb := coalesce(p_update->'result', p_update); m jsonb; v_chat text; v_text text; l public.zalo_links; v_cmd text[]; v_reply text; v_rid bigint; v_bad int;
+begin
+  if jsonb_typeof(u) = 'array' then u := u->0; end if;
+  m := coalesce(u->'message', u);
+  v_chat := m->'chat'->>'id'; v_text := btrim(coalesce(m->>'text', ''));
+  if coalesce(v_chat, '') = '' or coalesce((m->'from'->>'is_bot')::boolean, false) then return jsonb_build_object('reply_id', null); end if;
+  select * into l from public.zalo_links where chat_id = v_chat;
+  if l.profile_id is null and v_text ~ '\d{6}' and upper(coalesce(m->'chat'->>'chat_type', 'PRIVATE')) = 'PRIVATE' then
+    select coalesce(sum(bad_tries), 0) into v_bad from public.zalo_chats where bad_at > now() - interval '10 minutes';
+    if v_bad > 30 then
+      insert into public.zalo_outbox(source, kind, target, chat_id, text)
+      values ('reply', 'reply', coalesce(m->'from'->>'display_name', v_chat), v_chat, '⛔ Hệ thống tạm khóa liên kết Zalo vài phút. Vui lòng thử lại sau.') returning id into v_rid;
+      return jsonb_build_object('reply_id', v_rid);
+    end if;
+  end if;
+  v_cmd := regexp_match(v_text, '^(?:g|gửi|gui|đã gửi|da gui|dg)\s+(\S+)\s*$', 'i');
+  if v_cmd is null or l.profile_id is null or upper(coalesce(m->'chat'->>'chat_type', 'PRIVATE')) <> 'PRIVATE' then
+    return app.zalo_inbound_v65(p_update);
+  end if;
+  update public.zalo_chats set last_seen = now(), last_text = left(v_text, 300) where chat_id = v_chat;
+  v_reply := app.zalo_mark_sent(l.profile_id, v_cmd[1]);
+  insert into public.zalo_outbox(source, kind, recipient_id, target, chat_id, text)
+  values ('reply', 'reply', l.profile_id, coalesce(l.zalo_name, v_chat), v_chat, v_reply) returning id into v_rid;
+  return jsonb_build_object('reply_id', v_rid);
+end $$;
+revoke all on function public.zalo_inbound(jsonb) from public, anon, authenticated;
+do $$ begin
+  if exists(select 1 from pg_roles where rolname = 'service_role') then grant execute on function public.zalo_inbound(jsonb) to service_role; end if;
+end $$;
+
+reset search_path;
