@@ -94,6 +94,8 @@ select pg_temp.check((public.check_duplicate('0888886812')->>'status') = 'owned_
 select pg_temp.check((select count(*) from public.quotations) = 0, 'B không thấy báo giá của A');
 
 -- 6. Nghỉ phép (sổ phép năm nhập đầu kỳ) — bản 28: phép cộng dồn theo tháng, nhân sự vào làm từ năm trước
+-- Cố định "hôm nay" = 01/12/2026 cho phần này (ngày đơn ghi cứng tháng 12/2026; chạy sau ngày đó thì đơn thành "ngày đã qua")
+reset role; create or replace function app.vn_today() returns date language sql stable as $$ select date '2026-12-01' $$; set role authenticated;
 select pg_temp.as_user('hr@nt.vn');
 update public.profiles set hire_date = '2025-01-01' where email = 'a@nt.vn';
 insert into public.leave_entitlements(profile_id, year, entitled, carried, used_before) select id, 2026, 1, 0, 0 from public.profiles where email = 'a@nt.vn';
@@ -117,6 +119,7 @@ select pg_temp.check((select (b->>'balance')::numeric = (b->>'accrued')::numeric
 insert into public.leave_requests(profile_id, leave_type, start_date, end_date) select id, 'cong_tac', date '2026-12-07', date '2026-12-07' from public.profiles where email='a@nt.vn';
 select pg_temp.check((select status from public.leave_requests where leave_type='cong_tac') = 'da_duyet', 'đơn tạo hộ được duyệt ngay');
 select pg_temp.check((select count(*) from public.timesheet(date '2026-12-01')) >= 2, 'bảng công');
+reset role; create or replace function app.vn_today() returns date language sql stable as $$ select (now() at time zone 'Asia/Ho_Chi_Minh')::date $$; set role authenticated;
 
 -- 7. Chấm công
 select pg_temp.as_user('a@nt.vn');
