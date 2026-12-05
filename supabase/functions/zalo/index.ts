@@ -4,7 +4,9 @@
 // Triển khai: Dashboard → Edge Functions → Deploy new function → tên "zalo", dán file này; TẮT "Verify JWT"
 // (hàm tự kiểm: CSDL gọi kèm khóa x-zalo-key; Zalo gọi webhook kèm mã bí mật; Admin gọi kèm phiên đăng nhập ERP).
 //
-// Ba nguồn gọi:
+// Bản 66 — GET ?f=<mã>: khách mở link HĐ (nháp / đã ký) trong tin sale chuyển tiếp → trả PDF (không cần đăng nhập).
+//   Mã ngẫu nhiên, CSDL chỉ lưu bản băm; hết hạn / bản cũ / phiếu hủy thì trả dòng chữ hướng dẫn liên hệ nhân viên.
+// Ba nguồn gọi (POST):
 //   1. CSDL (pg_net, header x-zalo-key):  {id}  gửi 1 tin trong hàng đợi · {due:true} gửi các tin đến hạn
 //   2. Zalo (webhook, ?s=<mã bí mật> hoặc header X-Bot-Api-Secret-Token): tin người dùng nhắn bot → zalo_inbound → trả lời
 //   3. Admin ERP (Authorization: Bearer <phiên>): {action:'check'|'setup'|'unhook'}
@@ -22,7 +24,7 @@ const adminKey = (() => {
 const admin = createClient(SUPA_URL, adminKey, { auth: { persistSession: false } });
 const API = (Deno.env.get('ZALO_API_BASE') || 'https://bot-api.zaloplatforms.com').replace(/\/+$/, '');
 const SELF = SUPA_URL.replace(/\/+$/, '') + '/functions/v1/zalo';
-const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-zalo-key', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-zalo-key', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
@@ -96,8 +98,32 @@ async function adminAction(req: Request, action: string) {
   return json({ ok: false, error: 'Việc không hợp lệ: ' + action }, 400);
 }
 
+// Khách mở link HĐ: CSDL kiểm mã → vé xem Drive dùng 1 lần → Apps Script trả file → PDF
+const text = (t: string, status = 200) => new Response(t, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+async function sharePdf(token: string) {
+  if (!/^[0-9a-f]{24}$/.test(token)) return text('Link không đúng. Vui lòng liên hệ nhân viên để nhận lại hóa đơn.', 404);
+  const { data: s, error } = await admin.rpc('zalo_share_open', { p_token: token }); if (error) throw new Error(error.message);
+  if (!s?.ok) return text(s?.msg || 'Link không dùng được.', 410);
+  let j: any = null;
+  try {
+    const r = await fetch(s.drive_url, { method: 'POST', body: JSON.stringify({ action: 'get', ticket: s.ticket }), redirect: 'follow', signal: AbortSignal.timeout(25_000) });
+    j = await r.json();
+  } catch { /* */ }
+  if (!j?.ok || !j.data) return text('Chưa tải được hóa đơn, vui lòng thử lại sau ít phút.', 502);
+  const bin = Uint8Array.from(atob(j.data), c => c.charCodeAt(0));
+  const name = String(s.file_name || 'hoa-don.pdf');
+  const ascii = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\w.\-]+/g, '_');
+  return new Response(bin, { status: 200, headers: { 'Content-Type': j.mime || 'application/pdf', 'Cache-Control': 'private, no-store',
+    'Content-Disposition': `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`, 'X-Robots-Tag': 'noindex' } });
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method === 'GET') {
+    const f = new URL(req.url).searchParams.get('f');
+    if (!f) return text('ERP Nam Trung', 200);
+    try { return await sharePdf(f); } catch { return text('Chưa tải được hóa đơn, vui lòng thử lại sau ít phút.', 500); }
+  }
   if (req.method !== 'POST') return json({ ok: false }, 405);
   let body: any = {}; try { body = await req.json(); } catch { /* */ }
   try {

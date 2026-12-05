@@ -4,7 +4,7 @@ import { Badge, Button, Card, Chips, cx, Empty, Field, Input, NumInput, Select, 
 import { db } from '../../lib/sb';
 import { useApp } from '../../state';
 import { fmtDateTime } from '../../lib/format';
-import { ZALO_KINDS, ZALO_MODES, ZALO_STATUS, zaloCall, zaloCfgOf, zaloKindLabel, zaloQuota, type ZaloCfg } from '../../lib/zalo';
+import { ZALO_FWD_VARS, ZALO_KINDS, ZALO_MODES, ZALO_STATUS, zaloCall, zaloCfgOf, zaloKindLabel, zaloQuota, type ZaloCfg } from '../../lib/zalo';
 
 const HOURS: [string, string][] = Array.from({ length: 24 }, (_, h) => [String(h), `${h}h`]);
 
@@ -101,6 +101,8 @@ export function ZaloSettings({ events }: { events: [string, string][] }) {
         {stats?.by_kind && Object.keys(stats.by_kind).length > 0 && <div className="mt-2 flex flex-wrap gap-1 text-xs">{Object.entries(stats.by_kind as Record<string, number>).sort((x, y) => y[1] - x[1]).map(([k, n]) => <Badge key={k}>{kindLabel(k)}: {n}</Badge>)}</div>}
       </Card>
 
+      <ZaloFwd v={v} setFwd={set('fwd')} save={save} busy={busy} />
+
       <Card title={`Nhân viên đã liên kết Zalo (${linked.length})`} bodyClass="p-0" actions={<Button size="sm" onClick={reloadAll}>↻</Button>}>
         {!linked.length ? <Empty>Chưa ai liên kết. Nhân viên vào <b>Tài khoản → Nhận thông báo qua Zalo</b> → lấy mã → nhắn mã cho bot.</Empty> :
           <Table head={['Nhân viên', 'Tên Zalo', 'Trạng thái', 'Gửi được gần nhất', '']}>{linked.map(l => (
@@ -165,6 +167,38 @@ function ZaloChats({ chats, events, reload }: { chats: any[]; events: [string, s
         </div>;
       })}</div>}
       <p className="mt-3 text-xs text-ink-500">Sự kiện giống danh sách Telegram (bật Telegram hay không đều được). {a.settings.telegram?.enabled ? 'Telegram đang bật — 2 kênh chạy song song.' : ''}</p>
+    </Card>
+  );
+}
+
+// Bản 66 — tin soạn sẵn cho sale / CSKH chuyển tiếp thẳng cho khách
+function ZaloFwd({ v, setFwd, save, busy }: { v: ZaloCfg; setFwd: (x: ZaloCfg['fwd']) => void; save: () => void; busy: boolean }) {
+  const f = v.fwd || {}; const up = (k: string, x: any) => setFwd({ ...f, [k]: x });
+  const [kind, setKind] = useState<'nhap' | 'ky'>('nhap');
+  const [prev, setPrev] = useState(''); const { run } = useAction();
+  const key = kind === 'ky' ? 'tpl_ky' : 'tpl_nhap'; const tpl = (f as any)[key] || '';
+  useEffect(() => { let alive = true; db.rpc<string>('zalo_fwd_preview', { p_kind: kind, p_tpl: tpl }).then(t => alive && setPrev(t)).catch(() => { /* */ }); return () => { alive = false; }; }, [kind, tpl]);
+  return (
+    <Card title="Tin chuyển tiếp cho khách (HĐ nháp / HĐ đã ký)">
+      <p className="mb-3 text-sm text-ink-600">Có file HĐ thì bot gửi sale (và CSKH đang hỗ trợ sale) <b>2 tin liền nhau</b>: ① tin nội bộ (phiếu nào, cách chuyển tiếp) · ② <b>tin gửi khách</b> có link xem / tải PDF không cần đăng nhập.
+        Sale <b>bấm giữ tin ② → Chuyển tiếp → chọn nhóm khách</b>, rồi nhắn bot <code>G XHD…</code> để ERP ghi "đã gửi khách". Thay cho tin "Đã có HĐ nháp" thường.</p>
+      <div className="flex flex-wrap gap-4 text-sm">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={f.nhap !== false} onChange={e => up('nhap', e.target.checked)} /> Khi có HĐ nháp</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={f.ky !== false} onChange={e => up('ky', e.target.checked)} /> Khi có HĐ đã ký</label>
+        <label className="flex items-center gap-2">Link xem được <NumInput className="!w-20" value={f.days ?? 30} onChange={x => up('days', x || 30)} /> ngày</label>
+      </div>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center gap-2"><Select className="!w-44" options={[['nhap', 'Mẫu tin HĐ nháp'], ['ky', 'Mẫu tin HĐ đã ký']]} value={kind} onChange={x => setKind(x as any)} />
+            <Button size="sm" onClick={() => run(async () => up(key, await db.rpc<string>('zalo_fwd_default_tpl', { p_kind: kind })))}>Chép mẫu mặc định để sửa</Button>
+            {tpl && <Button size="sm" onClick={() => up(key, '')}>Dùng mẫu mặc định</Button>}</div>
+          <textarea className="h-64 w-full rounded-xl border border-ink-200 p-3 font-mono text-xs" value={tpl} onChange={e => up(key, e.target.value)} placeholder="Để trống = dùng mẫu mặc định (xem bên phải)" />
+          <div className="mt-1 flex flex-wrap gap-1 text-[11px]">{ZALO_FWD_VARS.map(([k, l]) => <span key={k} className="rounded bg-ink-100 px-1.5 py-0.5" title={l}><code>{k}</code> {l}</span>)}</div>
+        </div>
+        <div className="min-w-0"><div className="mb-2 text-xs font-medium text-ink-500">Khách sẽ thấy (dữ liệu mẫu)</div>
+          <div className="whitespace-pre-line rounded-2xl bg-[#e5efff] p-3 text-sm leading-relaxed text-ink-900 shadow-inner">{prev}</div></div>
+      </div>
+      <Button className="mt-4" variant="primary" loading={busy} onClick={save}>Lưu cấu hình</Button>
     </Card>
   );
 }

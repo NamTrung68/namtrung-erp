@@ -423,3 +423,27 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
   - Nâng cấp: `supabase/migrations/0069_v65.sql`.
   - Kiểm thử: `supabase/tests/99zj_v65.sql`, `tests/zalo.test.ts`, e2e `tests/e2e/v65.cjs` (dùng Zalo giả, chạy hàm `zalo` bằng Deno).
 - Sửa kèm: test `10_flows.sql` cố định "hôm nay" = 01/12/2026 cho phần nghỉ phép (ngày ghi cứng 02/12 đã qua nên test lỗi, chặn CI).
+
+## Bản 66 — Zalo: tin soạn sẵn để sale / CSKH chuyển tiếp thẳng cho khách (05/12/2026)
+
+**Mục đích:** sale không phải vào ERP tải PDF nháp rồi tự soạn tin gửi khách. Bot gửi sẵn tin đúng dạng gửi khách; sale chỉ cần chuyển tiếp.
+
+- **Khi kế toán gắn HĐ nháp** (API MISA hoặc tải tay) **hoặc HĐ đã ký**, bot gửi sale và CSKH đang hỗ trợ sale **2 tin liền nhau**, thay cho tin "Đã có HĐ nháp" thường:
+  1. **Tin nội bộ:** `📤 HĐ nháp v1 · XHD00012 · tên khách · tổng tiền`, kèm hướng dẫn chuyển tiếp và cách báo bot "đã gửi khách".
+  2. **Tin gửi khách:** "Kính gửi Quý khách …", bên mua, MST, tổng tiền thanh toán, **link xem / tải PDF không cần đăng nhập**, lời đề nghị kiểm tra và phản hồi. Tin này không có mã phiếu hay thông tin nội bộ. Sale **bấm giữ → Chuyển tiếp → chọn nhóm khách**.
+- **Nháp v2 trở đi:** tin gửi khách tự ghi "(Bản cập nhật lần N — thay cho bản đã gửi trước.)". **Link của bản cũ không mở PDF cũ nữa**, chỉ báo "đã được thay bằng bản mới hơn", để khách không xác nhận nhầm bản cũ. Phiếu đã hủy hoặc link quá hạn (mặc định 30 ngày) cũng chỉ báo bằng chữ.
+- **Báo "đã gửi khách" ngay trên Zalo:** sale nhắn bot `G XHD00012`; mã dài thì nhắn phần đuôi, VD `G 12`, nếu đuôi đó chỉ khớp 1 phiếu. ERP ghi "Đã gửi khách … (qua Zalo)", đúng quyền như khi bấm trên ERP. CSKH đang hỗ trợ sale cũng báo được. Tin chuyển tiếp nào còn chờ gửi mà phiếu đã được báo gửi khách, hoặc đã có bản mới hơn, thì tự bỏ.
+- **Link khách:**
+  - Mã ngẫu nhiên 96 bit; CSDL chỉ lưu bản băm.
+  - Mỗi lần mở cấp vé xem Drive dùng 1 lần, qua Apps Script như cơ chế xem file hiện có. Mã file Drive không bao giờ ra ngoài.
+  - Lần mở đầu tiên ghi vào lịch sử phiếu ("Link HĐ nháp v1 gửi qua Zalo được mở lần đầu"). Có thể chính sale bấm thử, hoặc Zalo tự tải xem trước, nên chỉ coi đây là dấu hiệu tham khảo.
+- **Cấu hình** (*Cấu hình → Zalo → Tin chuyển tiếp cho khách*): bật / tắt riêng cho HĐ nháp và HĐ đã ký, số ngày link còn xem được, **sửa mẫu tin gửi khách**, xem trước bằng dữ liệu mẫu. Ô mẫu để trống thì dùng mẫu mặc định. Các ô thay thế: `{ten_kh} {mst} {tong} {link} {so_ngay} {cong_ty} {so_hd} {ngay_hd} {ban_cap_nhat} {ma_phieu}`.
+- **Vẫn theo các khóa an toàn của Bản 65:** chế độ Tắt / Thử nghiệm / Chạy thật, người nhận tự tắt hoặc bỏ loại "Hóa đơn – kế toán", Admin chặn, giờ yên lặng, trần tin / tháng. Mỗi HĐ tốn 2 tin cho mỗi người nhận.
+- **Kỹ thuật:**
+  - Bảng `zalo_shares`; cột `zalo_outbox.file_id`; nguồn tin mới `fwd`.
+  - Trigger `out_file_zalo` trên `out_invoice_files`.
+  - Hàm `zalo_share_open` (máy chủ gọi khi khách mở link), `app.zalo_mark_sent`, `zalo_fwd_preview`.
+  - `zalo_inbound` được bọc thêm lệnh G.
+  - Hàm máy chủ `zalo` thêm `GET ?f=<mã>` để trả PDF.
+  - Nâng cấp: `supabase/migrations/0070_v66.sql` (cần **triển khai lại hàm `zalo`**).
+  - Kiểm thử: `supabase/tests/99zk_v66.sql`, e2e `tests/e2e/v66.cjs` (Zalo giả + Apps Script giả, mở link ra PDF thật).

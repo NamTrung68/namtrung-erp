@@ -118,7 +118,7 @@ function ZaloMe() {
             <ul className="space-y-1">{(recent as any[]).map(m => <li key={m.id} className="flex min-w-0 items-center gap-2 text-xs"><span className="whitespace-nowrap text-ink-400">{fmtDateTime(m.created_at)}</span>
               <span className="min-w-0 flex-1 truncate">{String(m.text).split('\n')[0]}</span>
               <Badge color={m.status === 'da_gui' ? 'green' : m.status === 'loi' ? 'red' : m.status === 'bo_qua' ? 'gray' : 'amber'}>{({ cho: 'Chờ', dang_gui: 'Đang gửi', da_gui: 'Đã gửi', loi: 'Lỗi', bo_qua: 'Bỏ qua' } as any)[m.status]}</Badge></li>)}</ul></div>}
-          <p className="text-xs text-ink-400">Mẹo: tin có HĐ nháp → bấm link → ERP mở phiếu → xem PDF → nút <b>↗ Chia sẻ (Zalo…)</b> → chọn nhóm khách. Nếu link mở trong trình duyệt của Zalo mà chưa đăng nhập, chọn "Mở bằng trình duyệt" (hoặc app ERP trên màn hình chính).</p>
+          <p className="text-xs text-ink-400"><b>Có HĐ nháp / HĐ đã ký:</b> bot gửi 2 tin — tin thứ 2 là tin gửi khách (có link xem PDF). <b>Bấm giữ tin đó → Chuyển tiếp → chọn nhóm khách</b>, rồi nhắn bot <b>G mã phiếu</b> (VD: G XHD00012) để ERP ghi "đã gửi khách". Link "Mở ERP" trong các tin khác: nếu mở trong trình duyệt của Zalo mà chưa đăng nhập, chọn "Mở bằng trình duyệt".</p>
         </>}
       </div>
     </Card>

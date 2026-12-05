@@ -85,7 +85,7 @@ const kick = async () => (await fetch(GW + '/functions/v1/zalo', { method: 'POST
   await ad.goto(BASE + '#/admin/settings'); await ad.waitForTimeout(800); await ad.locator('button', { hasText: /^Zalo$/ }).first().click(); await ad.waitForTimeout(800);
   await ad.locator('button', { hasText: '🧪 Thử nghiệm' }).first().click(); await ad.waitForTimeout(300);
   await ad.locator('button', { hasText: 'Giám Đốc' }).first().click();   // chọn người thử
-  await ad.locator('button', { hasText: 'Lưu cấu hình' }).click(); await ad.waitForTimeout(800);
+  await ad.locator('button', { hasText: 'Lưu cấu hình' }).first().click(); await ad.waitForTimeout(800);
   ok(sql("select value->>'mode' from settings where key='zalo'") === 'test', 'lưu chế độ thử');
   sql("update settings set value = value || '{\"quiet\":{\"on\":false,\"from\":21,\"to\":7}}' where key = 'zalo'");
   const A = sql("select id from profiles where email='a@nt.vn'");
@@ -97,7 +97,7 @@ const kick = async () => (await fetch(GW + '/functions/v1/zalo', { method: 'POST
   console.log('---- tin thử Admin nhận:\n' + t1 + '\n----');
 
   // 4) CHẠY THẬT
-  await ad.locator('button', { hasText: '🟢 Chạy thật' }).first().click(); await ad.locator('button', { hasText: 'Lưu cấu hình' }).click(); await ad.waitForTimeout(800);
+  await ad.locator('button', { hasText: '🟢 Chạy thật' }).first().click(); await ad.locator('button', { hasText: 'Lưu cấu hình' }).first().click(); await ad.waitForTimeout(800);
   ok(sql("select value->>'mode' from settings where key='zalo'") === 'live', 'lưu chạy thật (qua hộp xác nhận)');
   sql(`select app.notify('${A}', 'acc', 'Đã có HĐ nháp — xem, gửi khách: PX2612-0002', 'CÔNG TY TNHH ABC', '#/hd?inv=00000000-0000-0000-0000-000000000002')`);
   await kick();

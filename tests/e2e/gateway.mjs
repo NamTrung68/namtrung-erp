@@ -38,7 +38,7 @@ http.createServer(async (req, res) => {
     }
     if (u.pathname.startsWith('/functions/v1/') && process.env.FN_PORT) {   // hàm máy chủ chạy bằng Deno cục bộ
       const r = await fetch('http://127.0.0.1:' + process.env.FN_PORT + req.url, { method: req.method, headers: { 'content-type': 'application/json', authorization: req.headers.authorization || '', 'x-cron-key': req.headers['x-cron-key'] || '', 'x-zalo-key': req.headers['x-zalo-key'] || '', 'x-bot-api-secret-token': req.headers['x-bot-api-secret-token'] || '' }, body: ['GET', 'HEAD'].includes(req.method) ? undefined : raw });
-      return send(res, r.status, Buffer.from(await r.arrayBuffer()), { 'Content-Type': r.headers.get('content-type') || 'application/json' });
+      return send(res, r.status, Buffer.from(await r.arrayBuffer()), { 'Content-Type': r.headers.get('content-type') || 'application/json', ...(r.headers.get('content-disposition') ? { 'Content-Disposition': r.headers.get('content-disposition') } : {}) });
     }
     if (u.pathname.startsWith('/storage/v1/')) {
       const p = u.pathname.replace('/storage/v1/object/', '');

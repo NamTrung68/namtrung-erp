@@ -5,6 +5,7 @@ export type ZaloMode = 'off' | 'test' | 'live';
 export interface ZaloCfg {
   mode?: ZaloMode; testers?: string[]; kinds?: string[]; quiet?: { on?: boolean; from?: number; to?: number };
   cap?: number; skip_read?: boolean; app_url?: string;
+  fwd?: { nhap?: boolean; ky?: boolean; days?: number; tpl_nhap?: string; tpl_ky?: string };
   bot?: { id?: string; name?: string; webhook?: boolean; can_join_groups?: boolean | null; checked_at?: string };
 }
 export const zaloCfgOf = (settings: any): ZaloCfg => settings?.zalo || {};
@@ -21,7 +22,7 @@ export const ZALO_KINDS: [string, string][] = [
   ['support', 'Gọi hỗ trợ'], ['ticket', 'Ticket'], ['customer', 'Khách hàng'], ['chuyen_phat', 'Chuyển phát'], ['attendance', 'Chấm công'],
   ['leave', 'Nghỉ phép'], ['hr', 'Nhân sự'], ['payroll', 'Lương'], ['report', 'Báo cáo'], ['birthday', 'Sinh nhật'], ['system', 'Hệ thống'],
 ];
-export const zaloKindLabel = (k: string) => ZALO_KINDS.find(x => x[0] === k)?.[1] || ({ reply: 'Bot trả lời', test: 'Tin thử' } as any)[k] || k;
+export const zaloKindLabel = (k: string) => ZALO_KINDS.find(x => x[0] === k)?.[1] || ({ reply: 'Bot trả lời', test: 'Tin thử', fwd_nhap: 'Chuyển tiếp khách: HĐ nháp', fwd_ky: 'Chuyển tiếp khách: HĐ đã ký' } as any)[k] || k;
 
 export const ZALO_STATUS: Record<string, [string, string]> = {
   cho: ['Chờ gửi', 'amber'], dang_gui: ['Đang gửi', 'blue'], da_gui: ['Đã gửi', 'green'], loi: ['Lỗi', 'red'], bo_qua: ['Bỏ qua', 'gray'],
@@ -53,3 +54,9 @@ export async function zaloCall<T = any>(action: 'check' | 'setup' | 'unhook'): P
   if (!j.ok) throw new Error(j.error || 'Lỗi Zalo');
   return j as T;
 }
+
+/** Ô thay thế dùng trong mẫu tin gửi khách (Bản 66) */
+export const ZALO_FWD_VARS: [string, string][] = [
+  ['{ten_kh}', 'Tên bên mua'], ['{mst}', 'MST'], ['{tong}', 'Tổng tiền thanh toán'], ['{link}', 'Link xem / tải PDF'], ['{so_ngay}', 'Số ngày link còn xem được'],
+  ['{cong_ty}', 'Tên ngắn công ty'], ['{so_hd}', 'Số HĐ (đã ký)'], ['{ngay_hd}', 'Ngày HĐ (đã ký)'], ['{ban_cap_nhat}', 'Dòng "Bản cập nhật lần N" (nháp v2 trở đi)'], ['{ma_phieu}', 'Mã phiếu ERP (nội bộ — không nên đưa khách)'],
+];
