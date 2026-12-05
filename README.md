@@ -394,3 +394,32 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - Lượt mới **"tên HĐ nằm trong tên nháp"**: tên HĐ ≥ 5 từ, ≥ 90% từ có trong tên nháp, **đủ mọi thông số có chữ số** (E27, 220V, 75W, 105*1.2cm…); chỉ ghép khi **duy nhất 1** dòng nháp đạt (ưu tiên cùng SL; SL lệch thì phải đúng giá). Không cần trùng giá — giá lệch vẫn bị khóa chờ kế toán như cũ.
 - Màn nạp: dòng "Gần đúng" ghi rõ ghép theo cách nào + tên nháp *(chỉ đối chiếu)*; dòng chưa ghép có **gợi ý 3 dòng nháp gần nhất** (% tên, SL, giá, cảnh báo khác thông số) — bấm **Chọn** để ghép ngay ("Kế toán chọn tay", bỏ chọn được).
 - Chỉ sửa phía màn hình (`src/lib/hdapt.ts`, `src/pages/hd/ImportHd.tsx`), không đổi CSDL. Kiểm thử: `tests/doisoat.test.ts` (bản 64, dữ liệu thật XE0511).
+
+## Bản 65 — Zalo Bot: nhận thông báo ERP qua Zalo, giai đoạn 1 nội bộ (05/12/2026)
+
+**Mục đích:** sale và kế toán nhận việc ngay trên Zalo, không phải mở ERP canh thông báo. Ví dụ: kế toán tạo HĐ nháp thì sale nhận tin *"🧾 Đã có HĐ nháp — gửi khách: PX… · tên khách · link"*. Sale bấm link, ERP mở đúng phiếu, xem PDF rồi bấm **↗ Chia sẻ (Zalo…)** để chọn nhóm khách. Sale vẫn là người xem nháp lần cuối trước khi gửi khách.
+
+- **Liên kết:** nhân viên vào *Tài khoản → Nhận thông báo qua Zalo → Lấy mã liên kết*, nhắn mã 6 số cho bot. Mã có hiệu lực 15 phút, dùng 1 lần. Mỗi Zalo chỉ gắn được 1 người. Nhập sai mã 5 lần thì bị khóa 1 giờ. Chỉ người đang đăng nhập ERP mới lấy được mã của chính mình, nên không thể gắn nhầm Zalo người khác.
+- **Gửi gì:** thông báo ERP (bảng `notifications`) thuộc các loại Admin bật. Mặc định: Hóa đơn – kế toán, Đơn từ, Báo giá, Gọi hỗ trợ, Ticket. Bản sao thông báo cho CSKH hỗ trợ sale cũng được gửi. Sự kiện Telegram (`app.telegram`: chốt đơn, tóm tắt 9h…) gửi thêm vào **nhóm / kênh Zalo nội bộ** mà Admin bật. Telegram bật hay tắt thì Zalo vẫn chạy độc lập.
+- **Bật tắt linh hoạt, tránh nhắn nhầm:**
+  - Chế độ **Tắt / 🧪 Thử nghiệm / 🟢 Chạy thật**. Ở chế độ thử, mọi tin chuyển hết cho người thử, kèm dòng *"chạy thật sẽ gửi cho: …"*, kể cả người chưa liên kết. Sale và nhóm không nhận gì. Chuyển sang chạy thật phải xác nhận.
+  - Tắt được theo từng **loại tin**. Từng người tự tắt (trên ERP hoặc nhắn TẮT / BẬT cho bot) hoặc bỏ loại không muốn nhận. Admin chặn được từng người.
+  - **Giờ yên lặng** (mặc định 21h–7h): tin trong giờ này dời tới sáng. Đến giờ gửi mà người nhận đã xem trên ERP thì bỏ, không nhắn nữa.
+  - **Trần tin / tháng** (mặc định 2.800, gói miễn phí Zalo Bot khoảng 3.000), có thống kê theo loại tin.
+  - Lỗi gửi được thử lại sau 2 và 4 phút, quá 3 lần thì ghi lỗi. Tin treo quá 10 phút ghi lỗi và **không gửi lại** để tránh trùng. Zalo lỗi không bao giờ chặn thông báo ERP.
+  - Mọi tin có **nhật ký** (Admin xem tất cả, mỗi người xem tin của mình).
+- **Cấu hình** (*Cấu hình → Zalo*, chỉ Admin):
+  1. Triển khai hàm máy chủ `supabase/functions/zalo/index.ts` với tên `zalo`, **tắt Verify JWT**.
+  2. Dán token bot → Lưu → **Kết nối nhận tin** (đăng ký webhook có mã bí mật).
+  3. Chạy **Thử nghiệm** 1–2 ngày với Admin là người thử, sau đó **Chạy thật**.
+  4. Nhóm nội bộ: thêm bot vào nhóm, nhắn `@bot đăng ký` trong nhóm, sau đó đặt tên nhóm và chọn sự kiện trên ERP. Gói miễn phí cho tối đa 3 nhóm. **Không thêm bot vào nhóm khách.**
+- **Giới hạn của Zalo Bot (đến 12/2026):** bot chỉ vào được tối đa 3 nhóm, trong nhóm chỉ nhận tin có nhắc tên bot, chưa xác nhận gửi được file PDF. Vì vậy giai đoạn này **không** gửi tự động vào nhóm khách.
+- **Kỹ thuật:**
+  - Bảng: `zalo_links`, `zalo_chats`, `zalo_outbox`, `app.zalo_codes`. Cấu hình `settings.zalo`.
+  - Token lưu ở `app.secrets.zalo_bot_token`. Khóa nội bộ `zalo_cron_key` và `zalo_webhook_secret` do CSDL tự sinh.
+  - Trigger `notif_zalo` trên `notifications`. Lịch `nt_zalo` chạy mỗi phút để gửi tin đến hạn.
+  - Hàm máy chủ gọi Zalo Bot API (`getMe`, `setWebhook`, `getWebhookInfo`, `deleteWebhook`, `sendMessage`).
+  - `app.telegram` và `set_secret` được tạo lại, giữ nguyên hành vi cũ.
+  - Nâng cấp: `supabase/migrations/0069_v65.sql`.
+  - Kiểm thử: `supabase/tests/99zj_v65.sql`, `tests/zalo.test.ts`, e2e `tests/e2e/v65.cjs` (dùng Zalo giả, chạy hàm `zalo` bằng Deno).
+- Sửa kèm: test `10_flows.sql` cố định "hôm nay" = 01/12/2026 cho phần nghỉ phép (ngày ghi cứng 02/12 đã qua nên test lỗi, chặn CI).

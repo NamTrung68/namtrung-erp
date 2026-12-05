@@ -12,6 +12,7 @@ import { appsScriptCode, saveToDrive } from '../../lib/drive';
 import { DEFAULT_ACC_CFG } from '../../lib/doisoat';
 import { misaCall } from '../../lib/misa';
 import { ShipCfg } from '../hd/ChuyenPhat';
+import { ZaloSettings } from './ZaloSettings';
 
 const TG_EVENTS: [string, string][] = [['leave_request', 'Đơn nghỉ / đơn công mới'], ['attendance_flag', 'Chấm công ngoài IP'], ['quote_approval', 'Báo giá chờ duyệt giá'], ['quote_won', 'Chốt đơn'],
   ['support', 'Gọi hỗ trợ'], ['ticket', 'Ticket mới'], ['announcement', 'Bảng tin toàn công ty'], ['payroll', 'Chốt lương'], ['daily_summary', 'Tóm tắt 9h sáng'], ['acc_invoice', 'HĐ APT có dòng không đơn / lệch giá'], ['acc_overdue', 'Dòng HĐ quá hạn sale chưa xử lý'], ['report_missing', 'Sale chưa nộp báo cáo 18h'], ['hr', 'Hợp đồng lao động sắp hết hạn'], ['test', 'Tin thử']];
@@ -26,7 +27,7 @@ function useSetting(key: string) {
 export default function Settings() {
   const a = useApp();
   const tabs: [string, string][] = [];
-  if (a.isAdmin) tabs.push(['telegram', 'Telegram']);
+  if (a.isAdmin) tabs.push(['zalo', 'Zalo'], ['telegram', 'Telegram']);
   if (a.isAdmin || a.has('ke_toan')) tabs.push(['quote', 'Báo giá & tỷ giá'], ['company', 'Công ty & VietQR']);
   if (a.isAdmin || a.has('ke_toan')) tabs.push(['acc', 'Kế toán – Hóa đơn']);
   if (a.isAdmin) tabs.push(['backup', 'Sao lưu Google Drive']);
@@ -38,7 +39,7 @@ export default function Settings() {
     <Layout title="Cấu hình hệ thống">
       <Tabs value={tab} onChange={setTab} tabs={tabs} />
       <div className="mt-4 max-w-4xl">
-        {tab === 'telegram' && <Telegram />}{tab === 'quote' && <QuoteCfg />}{tab === 'quote' && a.isAdmin && <LibraryCfg />}{tab === 'company' && <Company />}{tab === 'attendance' && <AttendanceCfg />}
+        {tab === 'zalo' && <ZaloSettings events={TG_EVENTS} />}{tab === 'telegram' && <Telegram />}{tab === 'quote' && <QuoteCfg />}{tab === 'quote' && a.isAdmin && <LibraryCfg />}{tab === 'company' && <Company />}{tab === 'attendance' && <AttendanceCfg />}
         {tab === 'holidays' && <Holidays />}{tab === 'payroll' && <PayrollCfg />}{tab === 'crm' && <CrmCfg />}{tab === 'lookups' && <Lookups />}{tab === 'org' && <Org />}{tab === 'login' && <LoginCfg />}{tab === 'payroll' && <InventoryCfg />}{tab === 'acc' && <AccCfg />}{tab === 'acc' && <ShipCfgCard />}{tab === 'backup' && <DriveCfg />}
       </div>
     </Layout>
