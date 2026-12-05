@@ -179,12 +179,12 @@ function ZaloFwd({ v, setFwd, save, busy }: { v: ZaloCfg; setFwd: (x: ZaloCfg['f
   const key = kind === 'ky' ? 'tpl_ky' : 'tpl_nhap'; const tpl = (f as any)[key] || '';
   useEffect(() => { let alive = true; db.rpc<string>('zalo_fwd_preview', { p_kind: kind, p_tpl: tpl }).then(t => alive && setPrev(t)).catch(() => { /* */ }); return () => { alive = false; }; }, [kind, tpl]);
   return (
-    <Card title="Tin chuyển tiếp cho khách (HĐ nháp / HĐ đã ký)">
-      <p className="mb-3 text-sm text-ink-600">Có file HĐ thì bot gửi sale (và CSKH đang hỗ trợ sale) <b>2 tin liền nhau</b>: ① tin nội bộ (phiếu nào, cách chuyển tiếp) · ② <b>tin gửi khách</b> có link xem / tải PDF không cần đăng nhập.
-        Sale <b>bấm giữ tin ② → Chuyển tiếp → chọn nhóm khách</b>, rồi nhắn bot <code>G XHD…</code> để ERP ghi "đã gửi khách". Thay cho tin "Đã có HĐ nháp" thường.</p>
+    <Card title="Mẫu tin gửi khách (HĐ nháp / HĐ đã ký)">
+      <p className="mb-3 text-sm text-ink-600">Mẫu dùng cho 2 cách gửi khách: <b>① nút "📤 Gửi khách (Zalo)"</b> trên danh sách phiếu — sale gửi thẳng <b>file PDF + lời nhắn</b> vào nhóm Zalo của khách (không qua bot, luôn dùng được);
+        <b> ② bot</b> (khi bật Zalo) — có HĐ thì bot nhắn sale / CSKH đúng 1 tin là tin gửi khách có link xem PDF, sale bấm giữ → Chuyển tiếp. Dòng <code>{'{xem_hd}'}</code> tự đổi theo cách gửi. Hai ô tích dưới chỉ áp dụng cho bot.</p>
       <div className="flex flex-wrap gap-4 text-sm">
-        <label className="flex items-center gap-2"><input type="checkbox" checked={f.nhap !== false} onChange={e => up('nhap', e.target.checked)} /> Khi có HĐ nháp</label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={f.ky !== false} onChange={e => up('ky', e.target.checked)} /> Khi có HĐ đã ký</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={f.nhap !== false} onChange={e => up('nhap', e.target.checked)} /> Bot gửi khi có HĐ nháp</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={f.ky !== false} onChange={e => up('ky', e.target.checked)} /> Bot gửi khi có HĐ đã ký</label>
         <label className="flex items-center gap-2">Link xem được <NumInput className="!w-20" value={f.days ?? 30} onChange={x => up('days', x || 30)} /> ngày</label>
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">

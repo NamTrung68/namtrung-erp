@@ -40,15 +40,13 @@ select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select public.out_file_attach('00000000-0000-0000-0066-0000000000a1', 'nhap', 'drv66-1', 'nhap66.pdf', 50, 1234567, '0101066066');
 reset role;
 create temp table m1 as select * from public.zalo_outbox where file_id is not null order by id;
-select pg_temp.check((select count(*) from m1 where chat_id = 'zc_a') = 2 and (select count(*) from m1 where chat_id = 'zc_cs') = 2, 'sale + CSKH mỗi người 2 tin');
-select pg_temp.check((select text like '📤 HĐ nháp v1 · XHD66001 · CÔNG TY TNHH V66%Tổng 1.234.567 đ%bấm giữ → Chuyển tiếp%G XHD66001%' from m1 where chat_id = 'zc_a' order by id limit 1), 'tin ① hướng dẫn nội bộ');
+select pg_temp.check((select count(*) from m1 where chat_id = 'zc_a') = 1 and (select count(*) from m1 where chat_id = 'zc_cs') = 1, 'sale + CSKH mỗi người 1 tin (bản 67: bỏ tin nội bộ)');
 select pg_temp.check((select text like 'Kính gửi Quý khách CÔNG TY TNHH V66,%Nam Trung gửi Quý khách hóa đơn GTGT bản NHÁP%• MST: 0101066066%• Tổng tiền thanh toán: 1.234.567 đ%📄 Xem / tải HĐ nháp: https://%/functions/v1/zalo?f=%trong 30 ngày%'
   from m1 where chat_id = 'zc_a' order by id desc limit 1), 'tin ② gửi khách đúng mẫu, có link');
 select pg_temp.check((select text not like '%XHD66001%' and text not like '%G XHD%' and text not like '%ERP%' from m1 where chat_id = 'zc_a' order by id desc limit 1), 'tin gửi khách không lộ thông tin nội bộ');
 select pg_temp.check(not exists(select 1 from public.zalo_outbox where source = 'notif' and text like '%Đã có HĐ nháp%XHD66001%'), 'không nhắn trùng thông báo "Đã có HĐ nháp" (sale + CSKH)');
 select pg_temp.check((select count(*) from public.notifications where title like 'Đã có HĐ nháp%XHD66001') >= 1, 'thông báo trên ERP vẫn có');
-select pg_temp.check(exists(select 1 from net.calls where url like '%/functions/v1/zalo' and body ? 'due'), 'gọi gửi theo thứ tự (due)');
-select pg_temp.check(not exists(select 1 from net.calls c join m1 on (c.body->>'id')::bigint = m1.id), 'không gọi gửi riêng từng tin (tránh đảo thứ tự)');
+select pg_temp.check(exists(select 1 from net.calls c join m1 on (c.body->>'id')::bigint = m1.id), 'gọi gửi ngay');
 select pg_temp.check((select count(*) from public.zalo_shares where invoice_id = '00000000-0000-0000-0066-0000000000a1') = 1, '1 link khách / file');
 
 -- ===== 2. Khách mở link =====
@@ -82,7 +80,7 @@ select pg_temp.check((select error from public.zalo_outbox where id = (select id
 
 -- ===== 4. Lệnh "G <mã phiếu>" =====
 set role service_role;
-select pg_temp.check(pg_temp.dm('zc_b', 'G XHD66001') like '⛔ Bạn không phụ trách phiếu XHD66001%', 'sale khác không đánh dấu được');
+select pg_temp.check(pg_temp.dm('zc_b', 'G XHD66001') like '❌ Không thấy phiếu "XHD66001" trong các phiếu bạn phụ trách%', 'sale khác không đánh dấu được (bản 67: trả lời như không có phiếu)');
 select pg_temp.check(pg_temp.dm('zc_a', 'g xhd99999') like '❌ Không thấy phiếu%', 'mã sai');
 select pg_temp.check(pg_temp.dm('zc_a', 'G XHD66001') like '✅ Đã ghi nhận gửi khách HĐ nháp v2 · XHD66001%', 'sale nhắn G → đã gửi khách');
 select pg_temp.check(pg_temp.dm('zc_a', 'đã gửi XHD66001') like 'ℹ️%không còn bản nào chưa gửi%', 'nhắn lại → báo đã gửi rồi');
@@ -107,7 +105,6 @@ select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select public.out_file_attach('00000000-0000-0000-0066-0000000000a1', 'ky', 'drv66-k', 'hd123.pdf', 50, 1300000, '0101066066', '0000123', '1C26TNT', date '2026-12-05');
 reset role;
 select pg_temp.check((select text like 'Kính gửi Quý khách CÔNG TY TNHH V66,%hóa đơn GTGT số 0000123 ngày 05/12/2026%1.300.000%' from public.zalo_outbox where chat_id = 'zc_a' order by id desc limit 1), 'tin gửi khách HĐ đã ký');
-select pg_temp.check((select text like '📤 HĐ đã ký số 0000123 · XHD66001%' from public.zalo_outbox where chat_id = 'zc_a' order by id desc offset 1 limit 1), 'tin ① HĐ đã ký');
 select pg_temp.check(not exists(select 1 from public.zalo_outbox where source = 'notif' and text like '%HĐ đã ký số 0000123%'), 'không trùng thông báo HĐ đã ký');
 
 -- ===== 6. Tắt / người tắt loại "Hóa đơn" / mẫu tự sửa / chế độ thử =====
@@ -131,7 +128,7 @@ select pg_temp.cfg('{"mode":"test"}');
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select public.out_file_attach('00000000-0000-0000-0066-0000000000a2', 'nhap', 'drv66-6', 'z.pdf', 50, 800000, '0102066066');
 reset role;
-select pg_temp.check((select count(*) = 4 and bool_and(chat_id = 'zc_admin' and is_test) from public.zalo_outbox where file_id = (select id from public.out_invoice_files where drive_id = 'drv66-6')), 'THỬ: 2 tin × (sale + CSKH) → người thử');
+select pg_temp.check((select count(*) = 2 and bool_and(chat_id = 'zc_admin' and is_test) from public.zalo_outbox where file_id = (select id from public.out_invoice_files where drive_id = 'drv66-6')), 'THỬ: 1 tin × (sale + CSKH) → người thử');
 select pg_temp.check(exists(select 1 from public.zalo_outbox where file_id = (select id from public.out_invoice_files where drive_id = 'drv66-6') and text like '🧪 THỬ NGHIỆM — chạy thật sẽ gửi cho: Sale A%Kính gửi Quý khách%'), 'THỬ: ghi rõ người nhận thật');
 -- phiếu hủy → link báo hủy
 create temp table t2 as select pg_temp.tok('zc_admin') t; grant select on t2 to service_role;

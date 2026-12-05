@@ -29,3 +29,19 @@ test('nhãn loại tin', () => {
   assert.equal(zaloKindLabel('reply'), 'Bot trả lời');
   assert.equal(zaloKindLabel('la_lam'), 'la_lam');
 });
+
+import { customerFileName, shareMode } from '../src/lib/zalo';
+test('tên file gửi khách không lộ mã phiếu / sale', () => {
+  assert.equal(customerFileName({ kind: 'nhap', version: 1, mst: '0101234567' }), 'HoaDonNhap_0101234567.pdf');
+  assert.equal(customerFileName({ kind: 'nhap', version: 3, mst: '0101234567-001' }), 'HoaDonNhap_v3_0101234567-001.pdf');
+  assert.equal(customerFileName({ kind: 'ky', so_hd: '0000123', mst: '0101234567' }), 'HoaDon_0000123_0101234567.pdf');
+  assert.equal(customerFileName({ kind: 'nhap', mst: null }), 'HoaDonNhap.pdf');
+});
+test('cách gửi theo khả năng máy', () => {
+  const f = { name: 'x.pdf' } as any;
+  assert.equal(shareMode({ share: 1, canShare: () => true }, f, 'chào'), 'files_text');
+  assert.equal(shareMode({ share: 1, canShare: (d: any) => !d.text }, f, 'chào'), 'files');
+  assert.equal(shareMode({ share: 1, canShare: () => false }, f, 'chào'), 'manual');
+  assert.equal(shareMode({}, f, 'chào'), 'manual');
+  assert.equal(shareMode({ share: 1, canShare: () => true }, null, 'chào'), 'manual');
+});

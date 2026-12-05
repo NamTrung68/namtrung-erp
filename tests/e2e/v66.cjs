@@ -41,11 +41,10 @@ const attach = (inv, drive, tong) => sql(`select set_config('request.jwt.claim.s
 
   // 1) Kế toán gắn HĐ nháp → sale nhận 2 tin đúng thứ tự
   attach(INV, await upload('nhap1.pdf'), 48250000); await kick();
-  const note = lastTo('zc_a', 1), cust = lastTo('zc_a', 0);
-  console.log('---- tin ①:\n' + note + '\n---- tin ② (chuyển tiếp cho khách):\n' + cust + '\n----');
-  ok(note.startsWith('📤 HĐ nháp v1 · XHD66101') && note.includes('G XHD66101'), 'tin ① nội bộ đến trước');
+  const cust = lastTo('zc_a', 0);
+  console.log('---- tin bot (chuyển tiếp cho khách):\n' + cust + '\n----');
   ok(cust.startsWith('Kính gửi Quý khách CÔNG TY CP THIẾT BỊ MIỀN BẮC') && cust.includes('48.250.000 đ') && !cust.includes('XHD66101'), 'tin ② gửi khách: đúng mẫu, không lộ mã nội bộ');
-  ok(sent.filter(x => x.chat_id === 'zc_a').length === 2, 'không có tin "Đã có HĐ nháp" trùng');
+  ok(sent.filter(x => x.chat_id === 'zc_a').length === 1, 'bản 67: đúng 1 tin, không có tin nội bộ / tin trùng');
 
   // 2) Khách bấm link (không đăng nhập) → PDF
   const link = cust.match(/https?:\/\/\S+\?f=[0-9a-f]{24}/)[0];
@@ -77,9 +76,9 @@ const attach = (inv, drive, tong) => sql(`select set_config('request.jwt.claim.s
   await ad.goto(BASE); await ad.fill('input[type=email]', 'namtrung20266@gmail.com'); await ad.fill('input[type=password]', 'Test1234!');
   await ad.click('button[type=submit]'); await ad.waitForSelector('h2.display', { timeout: 10000 });
   await ad.goto(BASE + '#/admin/settings'); await ad.waitForTimeout(800); await ad.locator('button', { hasText: /^Zalo$/ }).first().click(); await ad.waitForTimeout(1500);
-  const card = ad.locator('section', { hasText: 'Tin chuyển tiếp cho khách' }).first();
+  const card = ad.locator('section', { hasText: 'Mẫu tin gửi khách' }).first();
   await card.scrollIntoViewIfNeeded();
-  ok((await card.textContent()).includes('Kính gửi Quý khách CÔNG TY TNHH THƯƠNG MẠI ABC'), 'xem trước mẫu mặc định');
+  ok((await card.textContent()).includes('Kính gửi Quý khách CÔNG TY TNHH THƯƠNG MẠI ABC') && (await card.textContent()).includes('📎 File PDF hóa đơn nháp gửi kèm'), 'xem trước mẫu mặc định');
   await card.locator('textarea').fill('Chào {ten_kh}, tổng {tong} đ. Xem HĐ: {link}'); await ad.waitForTimeout(800);
   ok((await card.textContent()).includes('Chào CÔNG TY TNHH THƯƠNG MẠI ABC, tổng 125.600.000 đ'), 'xem trước khi sửa mẫu');
   await card.screenshot({ path: SHOTS + '/2-mau-tin.png' });

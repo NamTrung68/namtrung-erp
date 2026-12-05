@@ -447,3 +447,30 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
   - Hàm máy chủ `zalo` thêm `GET ?f=<mã>` để trả PDF.
   - Nâng cấp: `supabase/migrations/0070_v66.sql` (cần **triển khai lại hàm `zalo`**).
   - Kiểm thử: `supabase/tests/99zk_v66.sql`, e2e `tests/e2e/v66.cjs` (Zalo giả + Apps Script giả, mở link ra PDF thật).
+
+## Bản 67 — Nút "📤 Gửi khách (Zalo)": gửi thẳng file PDF + lời nhắn vào nhóm khách; nhớ nhóm Zalo khách; bot chỉ gửi tin chuyển tiếp; siết bảo mật bot (05/12/2026)
+
+**Vì sao:** khách muốn thấy ngay file PDF (hoặc ảnh), không chỉ một đường link. Zalo Bot không gửi được file: API chỉ có gửi chữ và gửi ảnh qua link, không có `sendDocument` (theo các SDK và dự án cộng đồng; tài liệu chính thức chưa đọc được). Vì vậy file PDF do **sale tự gửi bằng nút chia sẻ của máy**, không đi qua bot.
+
+- **Nút `📤 Gửi khách (Zalo)` ngay trên dòng phiếu**, ở tab *Chờ tôi duyệt nháp* (bản nháp) và tab *Đã ký* (HĐ đã ký); không phải mở phiếu. Bấm nút thì hiện hộp gửi:
+  - **Nhóm Zalo của khách:** lưu 1 lần (tên nhóm, link nhóm không bắt buộc) theo **khách**; phiếu chưa gắn khách thì lưu theo **pháp nhân**. Lần sau ERP tự nhắc "💬 Nam Trung – Cty ABC" để sale chọn đúng nhóm. Đây cũng là dữ liệu cho việc gửi tự động sau này, khi đưa Zalo chăm sóc khách vào nhóm.
+  - **Lời nhắn soạn sẵn** theo mẫu (sửa được trước khi gửi). Dòng `{xem_hd}` hiện "📎 File PDF hóa đơn nháp gửi kèm tin này", không có link.
+  - **File gửi khách đổi tên** thành `HoaDonNhap_v2_<MST>.pdf` / `HoaDon_<số HĐ>_<MST>.pdf`, để không lộ mã phiếu hay tên sale như tên file lưu nội bộ.
+  - **Điện thoại:** bấm **Chia sẻ vào Zalo (kèm PDF)**, bảng chia sẻ của máy mở ra với file PDF và lời nhắn → chọn Zalo → chọn nhóm → Gửi. Lời nhắn được **chép sẵn vào bộ nhớ tạm**: nếu Zalo chỉ nhận file thì sale bấm giữ ô chat → Dán.
+  - **Máy tính:** bấm **Tải PDF + chép lời nhắn** (và **Mở nhóm Zalo** nếu đã lưu link nhóm) → kéo file vào nhóm → Ctrl+V.
+  - Gửi xong, ERP hỏi **"Đã gửi vào nhóm …?"** → **✅ Đã gửi — ghi nhận** = đánh dấu "đã gửi khách" như trước. Phiếu đã gửi thì nút đổi thành **Gửi lại khách**.
+  - Hộp gửi tách 2 bước (chuẩn bị file rồi mới bấm Chia sẻ) vì điện thoại chỉ cho mở bảng chia sẻ ngay sau một lần chạm, không chờ tải file.
+- **Bot:** có HĐ thì chỉ gửi sale / CSKH **1 tin** là tin gửi khách, có link xem PDF, để chuyển tiếp; bỏ tin nội bộ của Bản 66.
+- **Bảo mật bot — chống dò ngược thông tin khách:**
+  - Bot **không có lệnh tra cứu** nào. Người chưa liên kết hỏi gì (MST, mã phiếu…) cũng chỉ nhận hướng dẫn liên kết. Một dãy số được coi là mã liên kết sai.
+  - Lệnh `G <mã phiếu>` chỉ tìm trong phiếu người nhắn được xem. "Không có phiếu" và "phiếu của người khác" trả **cùng một câu**, không kèm tên khách, nên không dò được phiếu hay khách của sale khác. Tìm theo đuôi mã cần tối thiểu 3 ký tự và chỉ trong phạm vi của người nhắn.
+  - Chống dò mã liên kết: mỗi Zalo sai 5 lần thì khóa 1 giờ (Bản 65). Thêm: **toàn hệ thống sai quá 30 lần trong 10 phút thì tạm khóa liên kết**; người đã liên kết vẫn dùng bình thường.
+  - Link xem PDF chỉ có mã ngẫu nhiên, không chứa thông tin khách. Gói gửi khách và lưu nhóm đều kiểm quyền như xem phiếu: sale chỉ thấy phiếu của mình và cấp dưới, CSKH thấy phiếu của sale mình hỗ trợ, kế toán thấy tất cả.
+- **Kỹ thuật:**
+  - Cột `zalo_group_name` / `zalo_group_link` trên `customers` và `out_buyers`.
+  - Hàm `app.zalo_cust_text` (dựng tin; chế độ `file` / `link`), `zalo_customer_pack`, `zalo_group_set`.
+  - Mẫu mặc định mới có `{xem_hd}`.
+  - `zalo_inbound` thêm chặn dò mã liên kết toàn hệ thống; `app.zalo_mark_sent` siết phạm vi.
+  - Giao diện: `src/components/ZaloSend.tsx`.
+  - Nâng cấp: `supabase/migrations/0071_v67.sql`.
+  - Kiểm thử: `supabase/tests/99zl_v67.sql`; `tests/zalo.test.ts` (tên file gửi khách, cách chia sẻ theo máy); e2e `tests/e2e/v67.cjs` (giả lập bảng chia sẻ, bắt đúng file PDF và lời nhắn). Test bản 66 cập nhật theo hành vi 1 tin.

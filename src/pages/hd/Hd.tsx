@@ -26,6 +26,7 @@ import { ShipCreate, ShipList, useShipCounts } from './ChuyenPhat';
 import { MstChip } from '../../components/MstCheck';
 import { Pager, usePager } from '../../components/Pager';
 import { PnTag, pnCheck, pnLabel, type PnCheck } from './PnCheck';
+import { ZaloSendBtn } from '../../components/ZaloSend';
 
 // ---------------- dùng chung ----------------
 const bien = (t: any) => (Number(t.gia_khach) > 0 && Number(t.dg_nhap) > 0 ? Number(t.gia_khach) / Number(t.dg_nhap) - 1 : null);
@@ -119,7 +120,7 @@ export function HdSale() {
     <Tabs value={tab} onChange={go2} tabs={tabs} />
     <div className="mt-4">
       {tab === 'ready' && <Ready sale={sale} hd={hd} rev={rev} onChanged={reload} />}
-      {tab === 'duyet' && <SaleList statuses={['da_nhap']} sale={sale} hd={hd} rev={rev} onOpen={setOpen} empty="Không có bản nháp nào chờ bạn" hint="Mở yêu cầu → xem PDF nháp → gửi khách → Chốt, hoặc Yêu cầu sửa." />}
+      {tab === 'duyet' && <SaleList statuses={['da_nhap']} sale={sale} hd={hd} rev={rev} onOpen={setOpen} send empty="Không có bản nháp nào chờ bạn" hint="Bấm 📤 Gửi khách (Zalo) để gửi PDF nháp + lời nhắn vào nhóm Zalo của khách. Khách xác nhận → mở yêu cầu → Chốt, hoặc Yêu cầu sửa." />}
       {tab === 'tra' && <SaleList statuses={['tra_sua', 'cho_duyet_gia', 'soan']} sale={sale} hd={hd} rev={rev} onOpen={setOpen} empty="Không có yêu cầu bị trả hay chờ duyệt" hint="Trả sửa: bấm Sửa rồi gửi lại (lên phiên bản mới). Chờ duyệt giá: biên > 4%, chờ quản lý duyệt. Đang soạn: chưa gửi kế toán." />}
       {tab === 'dang' && <SaleList statuses={['cho_nhap', 'xac_nhan_ky']} sale={sale} hd={hd} rev={rev} onOpen={setOpen} empty="Không có yêu cầu đang ở phía kế toán" hint="Đã gửi → kế toán export MISA → có nháp sẽ chuyển sang tab Chờ tôi duyệt. Đã chốt → chờ kế toán ký." />}
       {tab === 'ky' && <KyTab sale={sale} hd={hd} rev={rev} onOpen={setOpen} onShipped={reload} />}
@@ -128,9 +129,12 @@ export function HdSale() {
     {open && <InvoiceDetail id={open} acc={false} onClose={close} onChanged={reload} />}
   </Layout>;
 }
-function SaleList({ statuses, sale, hd, rev, onOpen, empty, hint }: { statuses: string[]; sale: string; hd: string; rev: number; onOpen: (id: string) => void; empty: string; hint: string }) {
-  const { data, loading } = useInv(statuses, { sale, hd, ...(statuses.includes('da_ky') ? { dir: 'desc' } : {}) }, [rev]); // đã ký: mới nhất lên đầu
-  return <><p className="mb-3 text-sm text-ink-600">{hint}</p><Card bodyClass="p-0"><InvRows rows={data || []} loading={loading} onOpen={onOpen} empty={empty} sale pk={'hd_sale_' + statuses.join('_')} pn={!statuses.includes('da_ky')} /></Card></>;
+function SaleList({ statuses, sale, hd, rev, onOpen, empty, hint, send }: { statuses: string[]; sale: string; hd: string; rev: number; onOpen: (id: string) => void; empty: string; hint: string; send?: boolean }) {
+  const [r2, setR2] = useState(0);
+  const { data, loading } = useInv(statuses, { sale, hd, ...(statuses.includes('da_ky') ? { dir: 'desc' } : {}) }, [rev, r2]); // đã ký: mới nhất lên đầu
+  // bản 67: nút Gửi khách (Zalo) ngay trên dòng có PDF nháp
+  return <><p className="mb-3 text-sm text-ink-600">{hint}</p><Card bodyClass="p-0"><InvRows rows={data || []} loading={loading} onOpen={onOpen} empty={empty} sale pk={'hd_sale_' + statuses.join('_')} pn={!statuses.includes('da_ky')}
+    action={send ? (v => v.nhap_v ? <ZaloSendBtn v={v} kind="nhap" onSent={() => setR2(x => x + 1)} /> : null) : undefined} /></Card></>;
 }
 
 /** Bản 35: Đã ký — bấm mã tra cứu xem HĐ trên MISA; cột chứng từ xuất nhanh ĐĐH / BBGN / HĐ mua bán / HĐ nguyên tắc (1 HĐ, cả đơn, nhiều HĐ) */
@@ -139,7 +143,7 @@ function KyTab({ sale, hd, rev, onOpen, onShipped, limit }: { sale: string; hd: 
   const [ship, setShip] = useState<{ ids: string[]; clear: () => void } | null>(null);
   return <><p className="mb-3 text-sm text-ink-600">Bấm mã tra cứu (ô xanh) để xem HĐ trên MISA, <b>⬇ Tải HĐ (PDF)</b> để tải bản đã ký (lưu sẵn trên Drive công ty). Cột bên phải: 🧾 Đơn đặt hàng · 🚚 Biên bản giao nhận · 📜 HĐ mua bán / 🤝 HĐ nguyên tắc · 🗂️ Cả bộ (ĐĐH + BBGN + HĐ đã ký) — ô có ✓ là đã tải. Dưới biểu tượng là <b>trạng thái hồ sơ</b>; bấm ⋯ để đánh dấu đã gửi khách hoặc tải bản đã ký lên. Ngày chứng từ = ngày HĐ đã ký.</p>
     <KyList data={data} onShip={(ids, clear) => setShip({ ids, clear })} render={(rows, sel, onSel, st, reload) => <Card bodyClass="p-0"><InvRows rows={rows} loading={loading} onOpen={onOpen} empty="Chưa có HĐ đã ký" sale sel={sel} onSel={onSel} pk="hd_ky"
-      action={v => <DocBtns v={v} st={st[v.id] || null} onChanged={reload} compact />} /></Card>} />
+      action={v => <div className="flex flex-wrap items-center gap-2">{v.ky_v ? <ZaloSendBtn v={v} kind="ky" /> : null}<DocBtns v={v} st={st[v.id] || null} onChanged={reload} compact /></div>} /></Card>} />
     {ship && <ShipCreate ids={ship.ids} onClose={() => setShip(null)} onDone={() => { ship.clear(); setShip(null); onShipped?.(); }} />}</>;
 }
 

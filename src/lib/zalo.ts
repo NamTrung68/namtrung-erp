@@ -58,5 +58,19 @@ export async function zaloCall<T = any>(action: 'check' | 'setup' | 'unhook'): P
 /** Ô thay thế dùng trong mẫu tin gửi khách (Bản 66) */
 export const ZALO_FWD_VARS: [string, string][] = [
   ['{ten_kh}', 'Tên bên mua'], ['{mst}', 'MST'], ['{tong}', 'Tổng tiền thanh toán'], ['{link}', 'Link xem / tải PDF'], ['{so_ngay}', 'Số ngày link còn xem được'],
-  ['{cong_ty}', 'Tên ngắn công ty'], ['{so_hd}', 'Số HĐ (đã ký)'], ['{ngay_hd}', 'Ngày HĐ (đã ký)'], ['{ban_cap_nhat}', 'Dòng "Bản cập nhật lần N" (nháp v2 trở đi)'], ['{ma_phieu}', 'Mã phiếu ERP (nội bộ — không nên đưa khách)'],
+  ['{cong_ty}', 'Tên ngắn công ty'], ['{so_hd}', 'Số HĐ (đã ký)'], ['{ngay_hd}', 'Ngày HĐ (đã ký)'], ['{xem_hd}', 'Dòng file / link: gửi kèm PDF → "📎 File PDF … gửi kèm"; tin bot → link xem PDF'], ['{ban_cap_nhat}', 'Dòng "Bản cập nhật lần N" (nháp v2 trở đi)'], ['{ma_phieu}', 'Mã phiếu ERP (nội bộ — không nên đưa khách)'],
 ];
+
+/** Bản 67: tên file PDF gửi khách — không lộ mã phiếu / tên sale như tên file lưu nội bộ. VD: HoaDonNhap_v2_0101234567.pdf · HoaDon_0000123_0101234567.pdf */
+export function customerFileName(p: { kind: string; version?: number; mst?: string | null; so_hd?: string | null }): string {
+  const mst = String(p.mst || '').replace(/[^0-9-]/g, '');
+  const parts = p.kind === 'ky' ? ['HoaDon', String(p.so_hd || '').replace(/[^\w-]/g, ''), mst] : ['HoaDonNhap', (p.version || 1) > 1 ? 'v' + p.version : '', mst];
+  return parts.filter(Boolean).join('_') + '.pdf';
+}
+
+/** Cách gửi khả dụng trên máy này: chia sẻ file + chữ / chỉ file (chữ dán từ bộ nhớ tạm) / máy tính: tải file + chép chữ */
+export function shareMode(nav: any, file: File | null, text: string): 'files_text' | 'files' | 'manual' {
+  if (!file || !nav?.share || !nav?.canShare) return 'manual';
+  try { if (nav.canShare({ files: [file], text })) return 'files_text'; if (nav.canShare({ files: [file] })) return 'files'; } catch { /* */ }
+  return 'manual';
+}
