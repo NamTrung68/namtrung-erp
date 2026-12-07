@@ -488,3 +488,11 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
   - Có link nhóm đã lưu thì có nút **💬 mở nhóm …**. Có ảnh xem trước bên phải để sale kiểm tra đúng HĐ trước khi dán.
 - Nút **✅ Đã gửi — ghi nhận** chỉ bật sau khi sale đã chép ít nhất 1 thứ; nhóm Zalo mới nhập được lưu khi sale chép/tải lần đầu.
 - Không đổi CSDL (không có migration). Test: `tests/zalo.test.ts` (nhận biết máy), `tests/e2e/v67.cjs` (máy tính Windows có `navigator.share` vẫn đi luồng chép – dán; bộ nhớ tạm có ảnh PNG + lời nhắn; tải đúng file).
+
+## Bản 69 — Bảng "Phép còn lại" của toàn bộ nhân sự (07/12/2026)
+
+- **Bảng công · Chuyên cần → tab "Phép còn lại"**: 1 bảng cho mọi nhân sự đang làm, gồm các cột **Được hưởng năm**, **Tồn năm trước**, **Tích lũy đến nay**, **Đã dùng**, **Chờ duyệt**, **Còn lại** và **Còn xin được** (= còn lại − đơn chờ duyệt). Có dòng tổng, ô lọc theo phòng ban, ô tìm tên / mã NV, chọn năm và nút **Xuất Excel** (CSV).
+- **Ai xem được:** Giám đốc (admin), BGĐ, HCNS và Kế toán. Sale, trưởng nhóm và trưởng phòng không thấy tab này; server cũng chặn, không chỉ ẩn nút.
+- Tab nhập số đầu kỳ đổi tên thành **"Sổ phép năm (nhập)"** và vẫn chỉ admin / HCNS thấy.
+- Số liệu do server tính bằng RPC `leave_balances(p_year)`, gọi đúng `leave_balance` của từng người: cùng công thức với trang Xin nghỉ, không tính lại ở trình duyệt. Sau 30/06, phần tồn năm trước chưa dùng bị bỏ, nên cột "Tồn năm trước" có thể lớn hơn phần thực được cộng vào "Còn lại".
+- **Migration** `0072_v69.sql`. **Test:** `supabase/tests/99zm_v69.sql` (số khớp `leave_balance`; kế toán / HCNS xem được; sale / trưởng nhóm / trưởng phòng / ẩn danh bị chặn) và `tests/e2e/v69.cjs`.
