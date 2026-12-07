@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Layout } from '../../components/Layout';
-import { Badge, Button, Card, cx, Empty, Loading, NumInput, Select, Table, Td, Tabs, useAction, useLoad, Input } from '../../components/ui';
+import { Badge, Button, Card, cx, Empty, Loading, NumInput, Select, Table, Td, Tabs, useAction, useLoad, Input, MonthPicker } from '../../components/ui';
 import { db } from '../../lib/sb';
 import { useApp } from '../../state';
 import { downloadCSV, money, num, today } from '../../lib/format';
@@ -36,7 +36,7 @@ function Sheet() {
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Input type="month" className="w-44" value={month} onChange={e => setMonth(e.target.value)} />
+        <MonthPicker value={month} onChange={setMonth} />
         <Select className="w-44" options={a.units.filter(u => u.kind !== 'cong_ty').map(u => [u.id, u.name])} value={unit} onChange={setUnit} placeholder="Mọi phòng ban" />
         <Button onClick={exp}>Xuất Excel (CSV)</Button>
       </div>

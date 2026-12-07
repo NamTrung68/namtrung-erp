@@ -522,3 +522,8 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
   - Đơn quản lý duyệt bình thường giữ cách tính cũ.
   - Migration đánh dấu lại các đơn admin đã tạo hộ trước bản này, nên ngày 21/11 của Kiều Trang tự đúng.
 - **Migration** `0074_v71.sql`. **Test:** `supabase/tests/99zo_v71.sql`.
+
+## Bản 72 — Chọn tháng nhanh (07/12/2026)
+
+- Thêm component `MonthPicker` (`src/components/ui.tsx`): nút **‹ / ›** lùi / tiến 1 tháng, nút nhanh **"Tháng trước (T…)"** và **"Tháng này"**. Không phải cuộn bánh xe chọn tháng trên điện thoại.
+- Dùng ở: Bảng công · Chuyên cần, Lịch sử chấm công (chỉ ‹ ›), Quản trị dữ liệu. Không đổi CSDL.

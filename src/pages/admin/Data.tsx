@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Layout } from '../../components/Layout';
-import { Button, Card, Empty, Field, Input, Loading, Select, Table, Td, Tabs, Textarea, toast, useAction, useLoad, ask } from '../../components/ui';
+import { Button, Card, Empty, Field, Input, Loading, Select, Table, Td, Tabs, Textarea, toast, useAction, useLoad, ask, MonthPicker } from '../../components/ui';
 import { thumbPath } from '../../lib/image';
 import { Pager, usePager } from '../../components/Pager';
 import { db, fetchAll, storage } from '../../lib/sb';
@@ -70,7 +70,7 @@ function Selfies() {
   return (
     <div className="space-y-4">
       <Card title="Tải ảnh chấm công theo tháng (ZIP)">
-        <div className="flex flex-wrap items-end gap-2"><Field label="Tháng"><Input type="month" value={month} onChange={e => setMonth(e.target.value)} /></Field>
+        <div className="flex flex-wrap items-end gap-2"><Field label="Tháng"><MonthPicker value={month} onChange={setMonth} /></Field>
           <Field label="Nhân sự"><Select className="w-56" options={a.people.map(p => [p.id, p.full_name])} value={person} onChange={setPerson} placeholder="Tất cả" /></Field>
           <Button variant="dark" loading={busy} onClick={zip}>Tải ZIP</Button><span className="text-sm text-ink-500">{prog}</span></div>
       </Card>
