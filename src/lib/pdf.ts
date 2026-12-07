@@ -31,3 +31,24 @@ export async function renderPdf(blob: Blob, el: HTMLElement, isAlive: () => bool
   }
   const n = doc.numPages; done(); return n;
 }
+
+/** Ảnh PNG của hóa đơn (tối đa maxPages trang xếp dọc, rộng ~width px) — để chép dán vào Zalo PC / Zalo Web (Bản 68) */
+export async function pdfImage(blob: Blob, maxPages = 3, width = 1240): Promise<Blob> {
+  const { doc, done } = await open(blob);
+  try {
+    const cvs: HTMLCanvasElement[] = [];
+    for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {
+      const page = await doc.getPage(i); const v1 = page.getViewport({ scale: 1 }); const vp = page.getViewport({ scale: width / v1.width });
+      const cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+      const g = cv.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      await page.render({ canvasContext: g, viewport: vp, canvas: cv }).promise; cvs.push(cv);
+    }
+    const gap = 16; const out = document.createElement('canvas');
+    out.width = Math.max(...cvs.map(c => c.width)); out.height = cvs.reduce((h, c) => h + c.height, 0) + gap * (cvs.length - 1);
+    const o = out.getContext('2d')!; o.fillStyle = '#e5e7eb'; o.fillRect(0, 0, out.width, out.height);
+    let y = 0; for (const c of cvs) { o.drawImage(c, 0, y); y += c.height + gap; }
+    const b = await new Promise<Blob | null>(r => out.toBlob(r, 'image/png'));
+    if (!b) throw new Error('Không tạo được ảnh hóa đơn');
+    return b;
+  } finally { done(); }
+}

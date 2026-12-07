@@ -474,3 +474,17 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
   - Giao diện: `src/components/ZaloSend.tsx`.
   - Nâng cấp: `supabase/migrations/0071_v67.sql`.
   - Kiểm thử: `supabase/tests/99zl_v67.sql`; `tests/zalo.test.ts` (tên file gửi khách, cách chia sẻ theo máy); e2e `tests/e2e/v67.cjs` (giả lập bảng chia sẻ, bắt đúng file PDF và lời nhắn). Test bản 66 cập nhật theo hành vi 1 tin.
+
+## Bản 68 — Nút "📤 Gửi khách (Zalo)" trên máy tính: chép ảnh HĐ + lời nhắn dán thẳng vào nhóm (07/12/2026)
+
+**Vấn đề:** trên máy tính Windows, trình duyệt vẫn có "bảng chia sẻ" nhưng đó là bảng của Windows (OneNote, WhatsApp, Mail…) — **Zalo PC và Zalo Web không đăng ký vào bảng này**, nên sale bấm "Chia sẻ vào Zalo" không thấy Zalo. Không trình duyệt nào đưa được file thẳng sang Zalo PC (Zalo không mở đường nào cho web làm việc đó).
+
+**Cách mới (chỉ máy tính; điện thoại giữ nguyên bảng chia sẻ):**
+- ERP tự nhận biết điện thoại / máy tính (`isMobileDevice` trong `src/lib/zalo.ts`; iPad tính là điện thoại). Máy tính **không** mở bảng chia sẻ nữa.
+- Hộp "Gửi khách" hiện khung **Gửi từ máy tính (Zalo PC / Zalo Web)**:
+  1. **🖼 Chép ảnh hóa đơn** — ERP vẽ sẵn ảnh PNG từ file PDF (tối đa 3 trang xếp dọc, rộng ~1240px, đọc rõ chữ) ngay khi mở hộp; bấm là chép vào bộ nhớ tạm → sang nhóm Zalo khách **Ctrl+V → Enter**: khách xem được hóa đơn ngay trong Zalo, không cần mở file.
+  2. **📋 Chép lời nhắn** → **Ctrl+V → Enter**.
+  - Tùy chọn: **File PDF gốc** — kéo thả ô 📎 vào khung chat Zalo (Chrome/Edge) hoặc **⬇ Tải PDF** rồi kéo file từ thanh tải xuống vào khung chat.
+  - Có link nhóm đã lưu thì có nút **💬 mở nhóm …**. Có ảnh xem trước bên phải để sale kiểm tra đúng HĐ trước khi dán.
+- Nút **✅ Đã gửi — ghi nhận** chỉ bật sau khi sale đã chép ít nhất 1 thứ; nhóm Zalo mới nhập được lưu khi sale chép/tải lần đầu.
+- Không đổi CSDL (không có migration). Test: `tests/zalo.test.ts` (nhận biết máy), `tests/e2e/v67.cjs` (máy tính Windows có `navigator.share` vẫn đi luồng chép – dán; bộ nhớ tạm có ảnh PNG + lời nhắn; tải đúng file).

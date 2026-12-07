@@ -58,18 +58,31 @@ const upload = async name => { const t = sql("select app.drive_new_ticket('uploa
   ok(await p.locator('text=đã ghi "đã gửi khách" trước đó').count() === 1, 'báo bản này đã gửi rồi');
   await p.screenshot({ path: SHOTS + '/4-lan-sau.png' });
 
-  // máy tính (không có bảng chia sẻ): tải PDF + chép lời nhắn
-  const d = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
+  // Bản 68 — máy tính Windows: có navigator.share nhưng bảng chia sẻ Windows không có Zalo → KHÔNG mở chia sẻ, dùng chép ảnh + chép lời nhắn
+  const d = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'],
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' });
+  await d.addInitScript(() => { window.__shared = []; navigator.canShare = () => true; navigator.share = async x => { window.__shared.push(x); }; });
   const q = await d.newPage(); q.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
   await q.goto(BASE); await q.fill('input[type=email]', 'a@nt.vn'); await q.fill('input[type=password]', 'Test1234!');
   await q.click('button[type=submit]'); await q.waitForSelector('h2.display', { timeout: 10000 });
   await q.goto(BASE + '#/hd?tab=duyet'); await q.waitForTimeout(1500);
-  await q.locator('button', { hasText: 'Gửi lại khách' }).first().click(); await q.waitForTimeout(1500);
-  ok(await q.locator('button', { hasText: 'Mở nhóm Zalo' }).count() === 1, 'máy tính: có nút mở nhóm Zalo (link đã lưu)');
-  const [dl] = await Promise.all([q.waitForEvent('download'), q.locator('button', { hasText: 'Tải PDF + chép lời nhắn' }).click()]);
-  ok(dl.suggestedFilename() === 'HoaDonNhap_0109067067.pdf', 'máy tính: tải đúng file');
-  ok((await q.evaluate(() => navigator.clipboard.readText())).startsWith('Kính gửi Quý khách'), 'máy tính: đã chép lời nhắn');
+  await q.locator('button', { hasText: 'Gửi lại khách' }).first().click(); await q.waitForTimeout(3000);
+  ok(await q.locator('button', { hasText: 'Chia sẻ vào Zalo' }).count() === 0, 'máy tính: không mở bảng chia sẻ Windows (không có Zalo)');
+  ok(await q.locator('text=Gửi từ máy tính (Zalo PC / Zalo Web)').count() === 1, 'máy tính: hiện 2 bước chép – dán');
+  ok(await q.locator('button', { hasText: 'mở nhóm Nam Trung – Điện máy HN' }).count() === 1, 'máy tính: có nút mở nhóm Zalo (link đã lưu)');
+  ok(await q.locator('img[alt="Ảnh hóa đơn"]').count() === 1, 'máy tính: vẽ sẵn ảnh hóa đơn');
+  ok(await q.locator('button', { hasText: 'Đã gửi — ghi nhận' }).isDisabled(), 'chưa chép gì thì chưa cho ghi nhận');
+  await q.locator('button', { hasText: 'Chép ảnh hóa đơn' }).click(); await q.waitForTimeout(800);
+  const clipImg = await q.evaluate(async () => { const it = await navigator.clipboard.read(); const b = await it[0].getType('image/png'); const bmp = await createImageBitmap(b); return { type: b.type, w: bmp.width, h: bmp.height }; });
+  console.log('  ảnh đã chép:', JSON.stringify(clipImg));
+  ok(clipImg.type === 'image/png' && clipImg.w >= 1200 && clipImg.h > 300, 'bước 1: bộ nhớ tạm có ảnh PNG hóa đơn (dán vào Zalo)');
+  await q.locator('button', { hasText: 'Chép lời nhắn' }).click(); await q.waitForTimeout(500);
+  ok((await q.evaluate(() => navigator.clipboard.readText())).startsWith('Kính gửi Quý khách'), 'bước 2: đã chép lời nhắn');
+  const [dl] = await Promise.all([q.waitForEvent('download'), q.locator('button', { hasText: 'Tải PDF' }).click()]);
+  ok(dl.suggestedFilename() === 'HoaDonNhap_0109067067.pdf', 'máy tính: tải đúng file PDF');
+  ok((await q.evaluate(() => window.__shared.length)) === 0, 'máy tính: không gọi bảng chia sẻ');
   await q.screenshot({ path: SHOTS + '/5-may-tinh.png' });
+  ok(!(await q.locator('button', { hasText: 'Đã gửi — ghi nhận' }).isDisabled()), 'chép xong thì cho ghi nhận');
 
   // sale khác không gửi được phiếu của A
   const tokB = await (await fetch('http://localhost:54321/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email: 'b@nt.vn', password: 'Test1234!' }) })).json();
