@@ -429,7 +429,7 @@ function ProxyReq({ onClose }: { onClose: () => void }) {
   return (
     <Modal open onClose={onClose} title="Admin tạo hộ / sửa đơn công" size="md" footer={<><Button onClick={onClose}>Đóng</Button><Button variant="primary" loading={busy} onClick={save}>Tạo hộ (duyệt ngay)</Button></>}>
       <div className="space-y-3">
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Dùng để <b>sửa dữ liệu bảng công</b>: đơn tạo hộ <b>bỏ qua quy tắc</b> (hạn gửi, số lần/tháng, kỳ lương đã chốt) và <b>được duyệt ngay</b> — giờ nhập là giờ chính thức. Nhân sự nhận thông báo. Đơn tạo nhầm: bấm <b>Hủy</b> ở danh sách bên dưới rồi tạo lại đúng loại.</p>
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Dùng để <b>sửa dữ liệu bảng công</b>: đơn tạo hộ <b>bỏ qua quy tắc</b> (hạn gửi, số lần/tháng, kỳ lương đã chốt) và <b>được duyệt ngay</b> — giờ nhập là giờ chính thức, <b>thay cả lần chấm thật</b> trong ngày (VD chấm thật 11:25, nhập xác nhận công 08:00 → tính vào 08:00). Nhân sự nhận thông báo. Đơn tạo nhầm: bấm <b>Hủy</b> ở danh sách bên dưới rồi tạo lại đúng loại.</p>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Nhân sự" required><Select options={staff.map(p => [p.id, p.full_name + (p.employee_code ? ' · ' + p.employee_code : '')])} value={f.pid} onChange={v => setF({ ...f, pid: v })} placeholder="Chọn nhân sự" /></Field>
           <Field label="Ngày" required><Input type="date" value={f.work_date} onChange={e => setF({ ...f, work_date: e.target.value })} /></Field>
