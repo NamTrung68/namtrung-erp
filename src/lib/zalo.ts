@@ -69,8 +69,17 @@ export function customerFileName(p: { kind: string; version?: number; mst?: stri
 }
 
 /** Cách gửi khả dụng trên máy này: chia sẻ file + chữ / chỉ file (chữ dán từ bộ nhớ tạm) / máy tính: tải file + chép chữ */
+/** Điện thoại / máy tính bảng? (Bản 68) — máy tính dùng luồng chép ảnh + lời nhắn, vì Zalo PC / Zalo Web không có trong bảng chia sẻ của Windows */
+export function isMobileDevice(nav: any): boolean {
+  if (!nav) return false;
+  if (nav.userAgentData && typeof nav.userAgentData.mobile === 'boolean' && nav.userAgentData.mobile) return true;
+  const ua = String(nav.userAgent || '');
+  if (/Android|iPhone|iPad|iPod|Mobi/i.test(ua)) return true;
+  return /Macintosh/.test(ua) && Number(nav.maxTouchPoints) > 1;   // iPad đời mới giả làm Mac
+}
+
 export function shareMode(nav: any, file: File | null, text: string): 'files_text' | 'files' | 'manual' {
-  if (!file || !nav?.share || !nav?.canShare) return 'manual';
+  if (!file || !nav?.share || !nav?.canShare || !isMobileDevice(nav)) return 'manual';
   try { if (nav.canShare({ files: [file], text })) return 'files_text'; if (nav.canShare({ files: [file] })) return 'files'; } catch { /* */ }
   return 'manual';
 }
