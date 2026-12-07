@@ -13,10 +13,12 @@ const color = (c: string) => COLORS[c] || COLORS[c?.split('+').slice(-1)[0]?.rep
 export default function Timesheet() {
   const a = useApp(); const [tab, setTab] = useState('ts');
   const hr = a.isAdmin || a.has('hcns');
+  const seeLeave = a.isAdmin || a.has('bgd', 'hcns', 'ke_toan');   // Bản 69: bảng phép còn lại toàn công ty
+  const tabs: [string, string][] = [['ts', 'Bảng công & chuyên cần'], ...(seeLeave ? [['con', 'Phép còn lại']] as [string, string][] : []), ...(hr ? [['phep', 'Sổ phép năm (nhập)']] as [string, string][] : [])];
   return (
     <Layout title="Bảng công · Chuyên cần">
-      {hr && <div className="mb-3"><Tabs value={tab} onChange={setTab} tabs={[['ts', 'Bảng công & chuyên cần'], ['phep', 'Sổ phép năm']]} /></div>}
-      {tab === 'ts' ? <Sheet /> : <Entitlements />}
+      {tabs.length > 1 && <div className="mb-3"><Tabs value={tab} onChange={setTab} tabs={tabs} /></div>}
+      {tab === 'con' && seeLeave ? <Balances /> : tab === 'phep' && hr ? <Entitlements /> : <Sheet />}
     </Layout>
   );
 }
@@ -87,6 +89,38 @@ function Entitlements() {
           {['entitled', 'carried', 'used_before'].map(k => <Td key={k}><NumInput className="w-28" value={val(p.id, k)} onChange={v => set(p.id, k, v ?? 0)} /></Td>)}
           <Td>{map.has(p.id) ? <Badge color="green">Đã nhập</Badge> : <Badge color="amber">Chưa</Badge>}</Td></tr>)}
       </Table>
+    </Card>
+  );
+}
+
+/** Bản 69 — Phép còn lại của mọi nhân sự đang làm (Giám đốc / BGĐ / HCNS / Kế toán). Số do server tính (leave_balances = leave_balance từng người). */
+function Balances() {
+  const a = useApp(); const y = Number(today().slice(0, 4)); const [year, setYear] = useState(y); const [unit, setUnit] = useState(''); const [q, setQ] = useState('');
+  const { data, loading } = useLoad(() => db.rpc('leave_balances', { p_year: year }), [year]);
+  const unitName = (id: string | null) => a.units.find(u => u.id === id)?.name || '';
+  const rows = ((data as any[]) || []).filter(r => (!unit || r.org_unit_id === unit) && (!q || (r.full_name + ' ' + (r.employee_code || '')).toLowerCase().includes(q.toLowerCase())));
+  const n = (v: any) => num(Number(v) || 0, 1);
+  const sum = (k: string) => rows.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+  const exp = () => downloadCSV(`phep-con-lai-${year}`, [['Mã', 'Họ tên', 'Phòng ban', 'Được hưởng năm', 'Tồn năm trước', 'Tích lũy đến nay', 'Đã dùng', 'Chờ duyệt', 'Còn lại', 'Còn xin được', 'Đã nhập sổ phép'],
+    ...rows.map(r => [r.employee_code, r.full_name, unitName(r.org_unit_id), r.entitled, r.carried, r.accrued, r.used, r.pending, r.balance, r.available, r.configured ? 'Có' : 'Chưa'])]);
+  return (
+    <Card title={`Phép còn lại năm ${year}`} actions={<>
+      <Input className="w-44" placeholder="Tìm tên / mã NV" value={q} onChange={e => setQ(e.target.value)} />
+      <Select className="w-44" options={a.units.filter(u => u.kind !== 'cong_ty').map(u => [u.id, u.name])} value={unit} onChange={setUnit} placeholder="Mọi phòng ban" />
+      <Select className="w-28" options={[[String(y - 1), String(y - 1)], [String(y), String(y)]]} value={String(year)} onChange={v => setYear(Number(v))} />
+      <Button onClick={exp} disabled={!rows.length}>⬇ Xuất Excel</Button></>} bodyClass="p-0">
+      <p className="px-4 pt-3 text-sm text-ink-600"><b>Còn lại</b> = tích lũy đến nay + tồn năm trước (dùng đến 30/06) − đã dùng. <b>Còn xin được</b> = còn lại − đơn đang chờ duyệt. Phép năm cộng dồn mỗi tháng.</p>
+      {loading && !data ? <Loading /> : !rows.length ? <Empty>Không có nhân sự</Empty> :
+      <Table head={['Nhân sự', 'Phòng ban', 'Được hưởng năm', 'Tồn năm trước', 'Tích lũy đến nay', 'Đã dùng', 'Chờ duyệt', 'Còn lại', 'Còn xin được']}>
+        {rows.map(r => <tr key={r.profile_id}>
+          <Td className="font-semibold">{r.full_name}<div className="text-xs font-normal text-ink-400">{r.employee_code}{!r.configured && <> · <span className="text-amber-700">chưa nhập sổ phép</span></>}</div></Td>
+          <Td className="text-ink-600">{unitName(r.org_unit_id)}</Td>
+          <Td className="tabular-nums">{n(r.entitled)}</Td><Td className="tabular-nums">{n(r.carried)}</Td><Td className="tabular-nums">{n(r.accrued)}</Td>
+          <Td className="tabular-nums">{n(r.used)}</Td><Td className="tabular-nums">{Number(r.pending) ? <Badge color="amber">{n(r.pending)}</Badge> : '0'}</Td>
+          <Td className={cx('text-base font-extrabold tabular-nums', Number(r.balance) < 0 ? 'text-red-600' : 'text-ink-900')}>{n(r.balance)}</Td>
+          <Td className={cx('tabular-nums', Number(r.available) < 0 && 'text-red-600')}>{n(r.available)}</Td></tr>)}
+        <tr className="bg-ink-50 font-semibold"><Td>Tổng ({rows.length} người)</Td><Td />{['entitled', 'carried', 'accrued', 'used', 'pending', 'balance', 'available'].map(k => <Td key={k} className="tabular-nums">{n(sum(k))}</Td>)}</tr>
+      </Table>}
     </Card>
   );
 }
