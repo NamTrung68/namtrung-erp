@@ -512,3 +512,13 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - **08:30 thứ 2–7** (job `nt_att_remind`): gửi thông báo (chuông + web push) cho người thiếu chấm ngày làm việc gần nhất. Mỗi ngày chỉ nhắc 1 lần. Tắt được bằng `settings.attendance.remind_forgot = false`.
 - **Khi vào ERP** (trang Hôm nay + trang Chấm công): khung vàng liệt kê các ngày thiếu chấm trong 7 ngày qua, mỗi ngày có nút **Tạo đơn quên chấm về / đến** (mở sẵn form đúng ngày, đúng loại) hoặc **Tạo đơn nghỉ**. Tạo đơn xong ngày đó hết nhắc.
 - **Migration** `0073_v70.sql`. **Test:** `supabase/tests/99zn_v70.sql`, `tests/e2e/v70.cjs`.
+
+## Bản 71 — Đơn công admin tạo hộ thay giờ chấm thật (07/12/2026)
+
+- **Lỗi:** admin tạo hộ "Xác nhận công" (vào 08:00, ra 12:05) cho người đã có lần chấm vào thật lúc 11:25 → bảng công vẫn lấy 11:25 và tính đi muộn 205 phút. Nguyên nhân: đơn xác nhận công chỉ điền lần chấm **bị thiếu**, không thay lần chấm đã có (ca Kiều Trang 21/11).
+- **Sửa:**
+  - Đơn admin tạo hộ có thêm dấu `override`, đặt bằng trigger `att_req_override` và chỉ admin tạo hộ mới bật được.
+  - Giờ vào / ra trong đơn xác nhận công có dấu này **thay cả lần chấm thật** (`app.day_info`).
+  - Đơn quản lý duyệt bình thường giữ cách tính cũ.
+  - Migration đánh dấu lại các đơn admin đã tạo hộ trước bản này, nên ngày 21/11 của Kiều Trang tự đúng.
+- **Migration** `0074_v71.sql`. **Test:** `supabase/tests/99zo_v71.sql`.
