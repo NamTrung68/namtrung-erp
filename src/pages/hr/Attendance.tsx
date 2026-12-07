@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Layout } from '../../components/Layout';
-import { Badge, Button, Card, cx, Empty, Field, Input, Loading, Modal, NumInput, Select, Table, Td, Tabs, Textarea, toast, useAction, useLoad } from '../../components/ui';
+import { Badge, Button, Card, cx, Empty, Field, Input, Loading, Modal, NumInput, Select, Table, Td, Tabs, Textarea, toast, useAction, useLoad, MonthPicker } from '../../components/ui';
 import { db, storage } from '../../lib/sb';
 import { useApp, useRoute } from '../../state';
 import { AttReminder } from '../../components/AttReminder';
@@ -74,7 +74,7 @@ function MyAttendance() {
         <Card title="Tháng này"><div className="text-sm">Số ngày có chấm công: <b>{days.size}</b><br />Đi muộn + về sớm (theo bảng công{flexFrom && today() < flexFrom ? `, tính từ ${fmtDate(flexFrom)}` : ''}): <b>{totalLate}</b> / {cfg.flex_minutes ?? 100} phút
           <div className="mt-2 h-2 rounded-full bg-ink-100"><div className={totalLate > (cfg.flex_minutes ?? 100) ? 'h-2 rounded-full bg-red-500' : 'h-2 rounded-full bg-emerald-500'} style={{ width: `${Math.min(100, totalLate / (cfg.flex_minutes || 100) * 100)}%` }} /></div></div></Card>
       </div>
-      <Card className="min-w-0" title="Lịch sử chấm công" actions={<Input type="month" className="w-36" value={month} onChange={e => setMonth(e.target.value)} />} bodyClass="p-0">
+      <Card className="min-w-0" title="Lịch sử chấm công" actions={<MonthPicker value={month} onChange={setMonth} quick={false} />} bodyClass="p-0">
         {!days.size ? <Empty>Chưa có dữ liệu</Empty> : <ul className="divide-y divide-ink-100">{[...sorted].reverse().map(([d, l]) => {
           const late = !flexFrom || d >= flexFrom ? lateOf(d, l) : 0; const ein = l.find(e => e.kind === 'in'); const eout = [...l].reverse().find(e => e.kind === 'out');
           return <li key={d} className="grid grid-cols-[52px_1fr_1fr] items-center gap-2 px-3 py-2.5 sm:grid-cols-[90px_1fr_1fr_auto] sm:px-4">
