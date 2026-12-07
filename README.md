@@ -496,3 +496,19 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - Tab nhập số đầu kỳ đổi tên thành **"Sổ phép năm (nhập)"** và vẫn chỉ admin / HCNS thấy.
 - Số liệu do server tính bằng RPC `leave_balances(p_year)`, gọi đúng `leave_balance` của từng người: cùng công thức với trang Xin nghỉ, không tính lại ở trình duyệt. Sau 30/06, phần tồn năm trước chưa dùng bị bỏ, nên cột "Tồn năm trước" có thể lớn hơn phần thực được cộng vào "Còn lại".
 - **Migration** `0072_v69.sql`. **Test:** `supabase/tests/99zm_v69.sql` (số khớp `leave_balance`; kế toán / HCNS xem được; sale / trưởng nhóm / trưởng phòng / ẩn danh bị chặn) và `tests/e2e/v69.cjs`.
+
+## Bản 70 — Admin tạo hộ / sửa đơn công; nhắc quên chấm công hôm trước (07/12/2026)
+
+**1. Admin tạo hộ / sửa đơn công** — Chấm công → tab Đơn công → nút **🛠 Tạo hộ / sửa đơn công** (chỉ role admin).
+- Chọn nhân sự + ngày: hiện ngay **lượt chấm** và **các đơn công** của người đó trong ngày, mỗi đơn có nút **Hủy đơn này** (dùng cho đơn tạo nhầm loại).
+- Tạo đơn mọi loại (quên chấm đến / quên chấm về / xác nhận công có giờ vào + ra / công tác / xin muộn sớm). Đơn tạo hộ **bỏ qua quy tắc** (hạn 30 ngày, 24 giờ, số lần/tháng, trùng đơn, kỳ lương đã chốt) và **được duyệt ngay**: giờ nhập là giờ chính thức trong bảng công; ghi chú "Admin tạo hộ".
+- Nhân sự nhận thông báo "… — admin đã tạo hộ (đã duyệt)". Ví dụ: Huyền tạo nhầm "quên chấm đến" ngày 21/11 → admin hủy đơn đó, tạo hộ "quên chấm về" với giờ về thực tế.
+- Quản lý / HCNS **không** tạo hộ đơn công được (server chặn). Đơn nghỉ tạo hộ vẫn như cũ (quản lý / HCNS).
+- Siết: nhân sự tự tạo đơn luôn ở **chờ duyệt**. Server bỏ trạng thái / giờ chốt nếu trình duyệt gửi lên, nên không tự duyệt được.
+
+**2. Nhắc quên chấm công**
+- Ngày làm việc gần nhất bị coi là thiếu chấm khi: **chưa chấm đến** (vắng, không đơn nghỉ) hoặc **có chấm đến mà quên chấm về**, và chưa có đơn nào (kể cả đơn đang chờ duyệt).
+- Không nhắc khi: chủ nhật / lễ / ngày không làm theo lịch, trước ngày vào làm, nhân sự lịch kho / không chấm công, nghỉ nửa ngày, công tác / WFH.
+- **08:30 thứ 2–7** (job `nt_att_remind`): gửi thông báo (chuông + web push) cho người thiếu chấm ngày làm việc gần nhất. Mỗi ngày chỉ nhắc 1 lần. Tắt được bằng `settings.attendance.remind_forgot = false`.
+- **Khi vào ERP** (trang Hôm nay + trang Chấm công): khung vàng liệt kê các ngày thiếu chấm trong 7 ngày qua, mỗi ngày có nút **Tạo đơn quên chấm về / đến** (mở sẵn form đúng ngày, đúng loại) hoặc **Tạo đơn nghỉ**. Tạo đơn xong ngày đó hết nhắc.
+- **Migration** `0073_v70.sql`. **Test:** `supabase/tests/99zn_v70.sql`, `tests/e2e/v70.cjs`.

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Layout } from '../components/Layout';
 import { Button, cx, Loading, useLoad } from '../components/ui';
+import { AttReminder } from '../components/AttReminder';
 import { db } from '../lib/sb';
 import { go, useApp } from '../state';
 import { addDays, today } from '../lib/format';
@@ -43,6 +44,7 @@ export default function Today() {
   return (
     <Layout title="Hôm nay" actions={<><span className="hidden md:inline-flex"><QuickCheckin /></span><Button variant="primary" onClick={() => go('/hr/leave')}>Xin nghỉ / báo vắng</Button></>}>
       <div className="mx-auto max-w-4xl py-2 sm:py-6">
+        <AttReminder />
         <div className="mb-4 md:hidden"><QuickCheckin block /></div>
         <div className="text-sm font-semibold text-ink-500">{WDL[wd(t)]}, {dm(t)}</div>
         <h2 className="display mt-1 text-4xl sm:text-6xl">{headline}</h2>

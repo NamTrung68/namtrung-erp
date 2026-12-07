@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { Layout } from '../../components/Layout';
 import { Badge, Button, Card, cx, Empty, Field, Input, Loading, Modal, NumInput, Select, Table, Td, Tabs, Textarea, toast, useAction, useLoad } from '../../components/ui';
 import { db, storage } from '../../lib/sb';
-import { useApp } from '../../state';
+import { useApp, useRoute } from '../../state';
+import { AttReminder } from '../../components/AttReminder';
 import { compressImage, makeThumb, thumbPath } from '../../lib/image';
 import { addDays, fmtDate, fmtTime, monthStart, monthEnd, today } from '../../lib/format';
 
@@ -11,11 +12,15 @@ const REQ: [string, string][] = [['quen_cham_vao', 'Xác nhận chấm công mu�
 const RS: Record<string, [string, string]> = { cho_duyet: ['Chờ duyệt', 'amber'], da_duyet: ['Đã duyệt', 'green'], tu_choi: ['Từ chối', 'red'], huy: ['Đã hủy', 'gray'] };
 
 export default function Attendance() {
-  const a = useApp(); const [tab, setTab] = useState('me');
+  const a = useApp(); const { query } = useRoute(); const [tab, setTab] = useState(query.tab === 'req' ? 'req' : 'me');
+  // Bản 70: mở từ thông báo / khung nhắc → tab Đơn công, mở sẵn form đúng ngày + loại đơn
+  const [pre, setPre] = useState<{ date: string; kind: string } | null>(query.gap ? { date: query.gap, kind: query.kind || 'quen_cham_vao' } : null);
+  useEffect(() => { if (query.gap) { setTab('req'); setPre({ date: query.gap, kind: query.kind || 'quen_cham_vao' }); } }, [query.gap, query.kind]);
   return (
     <Layout title="Chấm công">
+      <AttReminder onPick={(date, kind) => { setTab('req'); setPre({ date, kind }); }} />
       <Tabs value={tab} onChange={setTab} tabs={[['me', 'Chấm công của tôi'], ['req', 'Đơn công'], ...((a.isLead || a.canHR) ? [['team', 'Bảng chấm công nhân sự']] as [string, string][] : [])]} />
-      <div className="mt-4">{tab === 'me' ? <MyAttendance /> : tab === 'req' ? <Requests /> : <TeamAttendance />}</div>
+      <div className="mt-4">{tab === 'me' ? <MyAttendance /> : tab === 'req' ? <Requests pre={pre} onPre={() => setPre(null)} /> : <TeamAttendance />}</div>
     </Layout>
   );
 }
@@ -293,24 +298,26 @@ export function Camera({ kind, onClose, onDone }: { kind: 'in' | 'out'; onClose:
   );
 }
 
-function Requests() {
-  const a = useApp(); const [open, setOpen] = useState(false);
+function Requests({ pre, onPre }: { pre?: { date: string; kind: string } | null; onPre?: () => void }) {
+  const a = useApp(); const [open, setOpen] = useState(false); const [proxy, setProxy] = useState(false);
+  useEffect(() => { if (pre) setOpen(true); }, [pre]);
   const { data, loading, reload } = useLoad(() => db.from('attendance_requests').select('*').eq('profile_id', a.me.id).order('created_at', { asc: false }).limit(100), []);
   const { run } = useAction();
   return (
-    <Card title="Đơn công của tôi" actions={<Button variant="dark" onClick={() => setOpen(true)}>Tạo đơn</Button>} bodyClass="p-0">
+    <Card title="Đơn công của tôi" actions={<>{a.isAdmin && <Button onClick={() => setProxy(true)}>🛠 Tạo hộ / sửa đơn công</Button>}<Button variant="dark" onClick={() => setOpen(true)}>Tạo đơn</Button></>} bodyClass="p-0">
       {loading ? <Loading /> : !(data as any[])?.length ? <Empty /> : <Table head={['Loại', 'Ngày', 'Lý do', 'Trạng thái', '']}>{(data as any[]).map(r => (
         <tr key={r.id}><Td>{REQ.find(x => x[0] === r.kind)?.[1]}</Td><Td>{fmtDate(r.work_date)}{r.part !== 'full' && ` (${r.part === 'am' ? 'sáng' : 'chiều'})`}{r.minutes && ` · ${r.minutes} phút`}{r.req_time && ` · khai ${String(r.req_time).slice(0, 5)}`}
             {r.status === 'da_duyet' && (r.confirm_in || r.confirm_out) && <div className="text-xs font-semibold text-emerald-700">Giờ chốt: {String(r.confirm_in || r.confirm_out).slice(0, 5)}</div>}</Td>
           <Td>{r.reason}{r.decision_note && <div className="text-xs text-ink-400">QL: {r.decision_note}</div>}</Td><Td><Badge color={RS[r.status][1]}>{RS[r.status][0]}</Badge></Td>
           <Td>{r.status === 'cho_duyet' && <Button size="sm" variant="ghost" onClick={() => run(async () => { await db.rpc('cancel_request', { p_table: 'attendance', p_id: r.id }); reload(); }, 'Đã hủy')}>Hủy</Button>}</Td></tr>))}</Table>}
-      <NewReq open={open} onClose={() => setOpen(false)} onDone={() => { setOpen(false); reload(); }} />
+      <NewReq open={open} pre={pre} onClose={() => { setOpen(false); onPre?.(); }} onDone={() => { setOpen(false); onPre?.(); reload(); }} />
+      {proxy && <ProxyReq onClose={() => setProxy(false)} />}
     </Card>
   );
 }
-function NewReq({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
+function NewReq({ open, pre, onClose, onDone }: { open: boolean; pre?: { date: string; kind: string } | null; onClose: () => void; onDone: () => void }) {
   const a = useApp(); const cfg = a.settings.attendance || {};
-  const init = () => ({ kind: 'quen_cham_vao', work_date: today(), part: 'full', minutes: null as number | null, req_time: '', reason: '' });
+  const init = () => ({ kind: pre?.kind && REQ.slice(0, 3).some(x => x[0] === pre.kind) ? pre.kind : 'quen_cham_vao', work_date: pre?.date || today(), part: 'full', minutes: null as number | null, req_time: '', reason: '' });
   const [f, setF] = useState(init); const { busy, run } = useAction();
   useEffect(() => { if (open) setF(init()); }, [open]);
   const timed = f.kind === 'quen_cham_vao' || f.kind === 'quen_cham_ra';
@@ -396,4 +403,54 @@ function SelfieThumb({ e, onOpen }: { e: any; onOpen: (url: string) => void }) {
   return <button ref={ref} type="button" onClick={openFull} className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-ink-100 ring-1 ring-ink-200 transition hover:ring-2 hover:ring-brand-500" title="Bấm để xem ảnh lớn">
     {url ? <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" onError={() => { setUrl(null); setNone(true); }} />
       : none ? <span className="grid h-full w-full place-items-center text-base">📷</span> : <span className="block h-full w-full animate-pulse bg-ink-200" />}</button>;
+}
+
+/** Bản 70 — Admin tạo hộ / sửa đơn công cho nhân sự: bỏ qua quy tắc (hạn gửi, số lần, kỳ lương đã chốt), DUYỆT NGAY.
+ *  Kèm danh sách đơn công của người đó trong ngày đã chọn để hủy đơn tạo nhầm. */
+function ProxyReq({ onClose }: { onClose: () => void }) {
+  const a = useApp(); const { busy, run } = useAction();
+  const [f, setF] = useState({ pid: '', kind: 'quen_cham_ra', work_date: addDays(today(), -1), part: 'full', minutes: null as number | null, req_time: '', cin: '', cout: '', reason: '' });
+  const staff = a.people.filter(p => p.status === 'active' && p.id !== a.me.id).sort((x, y) => x.full_name.localeCompare(y.full_name, 'vi'));
+  const { data: ex, reload } = useLoad(() => f.pid && f.work_date ? db.from('attendance_requests').select('*').eq('profile_id', f.pid).eq('work_date', f.work_date).order('created_at') : Promise.resolve([]), [f.pid, f.work_date]);
+  const { data: ev } = useLoad(() => f.pid && f.work_date ? db.from('attendance_events').select('kind,at,status').eq('profile_id', f.pid).eq('work_date', f.work_date).order('at') : Promise.resolve([]), [f.pid, f.work_date]);
+  const timed = f.kind === 'quen_cham_vao' || f.kind === 'quen_cham_ra';
+  const who = staff.find(p => p.id === f.pid)?.full_name || '';
+  const cancel = (r: any) => run(async () => { await db.rpc('cancel_request', { p_table: 'attendance', p_id: r.id }); reload(); }, 'Đã hủy đơn');
+  const save = () => run(async () => {
+    if (!f.pid) throw new Error('Chọn nhân sự');
+    if (timed && !f.req_time) throw new Error(f.kind === 'quen_cham_vao' ? 'Nhập giờ vào làm' : 'Nhập giờ về');
+    if (f.kind === 'xac_nhan_cong' && !f.cin && !f.cout) throw new Error('Nhập giờ vào / giờ ra thực tế');
+    if (f.reason.trim().length < 5) throw new Error('Ghi lý do (tối thiểu 5 ký tự)');
+    await db.from('attendance_requests').insert({ profile_id: f.pid, kind: f.kind, work_date: f.work_date, reason: f.reason.trim(),
+      part: f.kind === 'cong_tac' ? f.part : 'full', minutes: f.kind === 'xin_muon_som' ? f.minutes : null, req_time: timed ? f.req_time : null,
+      confirm_in: f.kind === 'xac_nhan_cong' ? f.cin || null : null, confirm_out: f.kind === 'xac_nhan_cong' ? f.cout || null : null });
+    setF({ ...f, req_time: '', cin: '', cout: '', reason: '' }); reload();
+  }, 'Đã tạo hộ — đơn được duyệt ngay');
+  return (
+    <Modal open onClose={onClose} title="Admin tạo hộ / sửa đơn công" size="md" footer={<><Button onClick={onClose}>Đóng</Button><Button variant="primary" loading={busy} onClick={save}>Tạo hộ (duyệt ngay)</Button></>}>
+      <div className="space-y-3">
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Dùng để <b>sửa dữ liệu bảng công</b>: đơn tạo hộ <b>bỏ qua quy tắc</b> (hạn gửi, số lần/tháng, kỳ lương đã chốt) và <b>được duyệt ngay</b> — giờ nhập là giờ chính thức. Nhân sự nhận thông báo. Đơn tạo nhầm: bấm <b>Hủy</b> ở danh sách bên dưới rồi tạo lại đúng loại.</p>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Nhân sự" required><Select options={staff.map(p => [p.id, p.full_name + (p.employee_code ? ' · ' + p.employee_code : '')])} value={f.pid} onChange={v => setF({ ...f, pid: v })} placeholder="Chọn nhân sự" /></Field>
+          <Field label="Ngày" required><Input type="date" value={f.work_date} onChange={e => setF({ ...f, work_date: e.target.value })} /></Field>
+        </div>
+        {f.pid && <div className="rounded-xl border border-ink-200 p-2.5 text-sm">
+          <div className="mb-1 text-xs font-semibold text-ink-500">{who} · {fmtDate(f.work_date)} — lượt chấm: {((ev as any[]) || []).length ? ((ev as any[]) || []).map((e: any, i: number) => <span key={i} className={cx('ml-1', e.status === 'rejected' && 'line-through text-ink-400')}>{e.kind === 'in' ? 'Vào' : 'Ra'} {fmtTime(e.at)}</span>) : <span className="ml-1 text-ink-400">không có</span>}</div>
+          {((ex as any[]) || []).length ? ((ex as any[]) || []).map((r: any) => <div key={r.id} className="flex flex-wrap items-center gap-2 border-t border-ink-100 py-1.5">
+            <span className="font-medium">{REQ.find(x => x[0] === r.kind)?.[1]}</span>
+            {(r.req_time || r.confirm_in || r.confirm_out) && <span className="text-xs text-ink-500">{r.req_time ? 'khai ' + String(r.req_time).slice(0, 5) : ''}{(r.confirm_in || r.confirm_out) ? ' · chốt ' + [r.confirm_in, r.confirm_out].filter(Boolean).map((x: string) => String(x).slice(0, 5)).join('–') : ''}</span>}
+            <Badge color={RS[r.status][1]}>{RS[r.status][0]}</Badge>
+            {(r.status === 'cho_duyet' || r.status === 'da_duyet') && <Button size="sm" variant="ghost" className="!text-red-600" onClick={() => cancel(r)}>Hủy đơn này</Button>}
+          </div>) : <div className="text-xs text-ink-400">Chưa có đơn công ngày này.</div>}
+        </div>}
+        <Field label="Loại đơn"><Select options={REQ} value={f.kind} onChange={v => setF({ ...f, kind: v })} /></Field>
+        {timed ? <Field label={f.kind === 'quen_cham_vao' ? 'Giờ vào làm (chính thức)' : 'Giờ về (chính thức)'} required><Input type="time" value={f.req_time} onChange={e => setF({ ...f, req_time: e.target.value })} /></Field>
+          : f.kind === 'xac_nhan_cong' ? <div className="grid grid-cols-2 gap-3"><Field label="Giờ vào thực tế"><Input type="time" value={f.cin} onChange={e => setF({ ...f, cin: e.target.value })} /></Field>
+              <Field label="Giờ ra thực tế"><Input type="time" value={f.cout} onChange={e => setF({ ...f, cout: e.target.value })} /></Field></div>
+          : f.kind === 'xin_muon_som' ? <Field label="Số phút"><NumInput value={f.minutes} onChange={v => setF({ ...f, minutes: v })} /></Field>
+          : <Field label="Buổi"><Select options={[['full', 'Cả ngày'], ['am', 'Sáng'], ['pm', 'Chiều']]} value={f.part} onChange={v => setF({ ...f, part: v })} /></Field>}
+        <Field label="Lý do / ghi chú sửa" required><Textarea value={f.reason} placeholder="VD: Bạn tạo nhầm quên chấm đến, thực tế quên chấm về" onChange={e => setF({ ...f, reason: e.target.value })} /></Field>
+      </div>
+    </Modal>
+  );
 }
