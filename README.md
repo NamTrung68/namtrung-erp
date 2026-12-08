@@ -527,3 +527,15 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 
 - Thêm component `MonthPicker` (`src/components/ui.tsx`): nút **‹ / ›** lùi / tiến 1 tháng, nút nhanh **"Tháng trước (T…)"** và **"Tháng này"**. Không phải cuộn bánh xe chọn tháng trên điện thoại.
 - Dùng ở: Bảng công · Chuyên cần, Lịch sử chấm công (chỉ ‹ ›), Quản trị dữ liệu. Không đổi CSDL.
+
+## Bản 73 — Sửa loại đơn nghỉ đã duyệt (08/12/2026)
+
+- **Tình huống:** Đào Bích Ngọc xin nghỉ 10–14/12 bằng phép năm nhưng chọn nhầm "Việc riêng có lương (Hiếu, Hỷ)", giám đốc lỡ duyệt. Hậu quả: sổ phép cộng thừa 3,5 ngày, bảng công hiện **R** thay vì **P**. Trước bản này chỉ sửa loại được khi đơn còn chờ duyệt (Bản 45), nên muốn sửa thì nhân sự phải tự hủy đơn rồi gửi lại (dễ bị tính báo gấp).
+- **Sửa:** `leave_change_type` cho sửa loại cả đơn **đã duyệt**:
+  - Chỉ **admin (giám đốc) / BGĐ / HCNS** được sửa đơn đã duyệt; HCNS / BGĐ không tự sửa đơn của mình. Quản lý vẫn chỉ sửa khi đơn chờ duyệt.
+  - Chặn khi **kỳ lương** của tháng có ngày nghỉ đã chốt (`payroll_periods.status = 'closed'`).
+  - Đổi sang phép năm vẫn kiểm đủ phép. Đơn đã từ chối / đã hủy thì không sửa được.
+  - Đơn giữ trạng thái đã duyệt, ghi chú "Sửa loại sau duyệt: … → …", lưu nhật ký `LEAVE_TYPE`, nhân sự được báo. Sổ phép và bảng công tính trực tiếp từ đơn nên tự đúng.
+- **Giao diện:** Duyệt đơn → tick **"Xem đơn đã duyệt"** → nút **Sửa loại** cạnh nhãn "Đã duyệt".
+- Đơn của Đào Bích Ngọc đã được sửa tay trên CSDL ngày 08/12/2026 (Việc riêng → Phép năm, còn 1,5 ngày phép).
+- **Migration** `0075_v73.sql`. **Test:** `supabase/tests/99zp_v73.sql`.
