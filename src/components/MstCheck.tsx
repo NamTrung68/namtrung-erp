@@ -6,9 +6,11 @@ import { localWarnings, lookupMst, mstForm, mstLevel, nameDiff, PROVIDER, type M
 
 const TONE = { red: 'border-red-300 bg-red-50 text-red-900', amber: 'border-amber-300 bg-amber-50 text-amber-900', green: 'border-emerald-200 bg-emerald-50 text-emerald-900', '': 'border-ink-200 bg-ink-50 text-ink-700' };
 
-/** autoFill: tự điền khi MST vừa được gõ / đổi (không đè thông tin phiếu cũ lúc mới mở) */
-export function MstCheck({ mst, name, address, onApply, onResult, autoFill = true, className }: {
-  mst: string; name: string; address: string; onApply: (v: { name: string; address: string }) => void; onResult?: (r: MstResult | null) => void; autoFill?: boolean; className?: string;
+/** autoFill: tự điền khi MST vừa được gõ / đổi (không đè thông tin phiếu cũ lúc mới mở).
+ *  Bản 74: địa chỉ mặc định theo THÔNG TIN KHÁCH — tự điền chỉ đổi tên, KHÔNG đè địa chỉ đang có;
+ *  địa chỉ đăng ký thuế chỉ tự điền khi ô địa chỉ trống và fillAddr = true. Muốn dùng địa chỉ thuế: bấm "Điền theo đăng ký thuế". */
+export function MstCheck({ mst, name, address, onApply, onResult, autoFill = true, fillAddr = true, className }: {
+  mst: string; name: string; address: string; onApply: (v: { name: string; address: string }) => void; onResult?: (r: MstResult | null) => void; autoFill?: boolean; fillAddr?: boolean; className?: string;
 }) {
   const [r, setR] = useState<MstResult | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const [prev, setPrev] = useState<{ name: string; address: string } | null>(null);
@@ -20,8 +22,9 @@ export function MstCheck({ mst, name, address, onApply, onResult, autoFill = tru
     try {
       const x = await lookupMst(m, fresh); setR(x); onResult?.(x);
       const typed = m !== first.current; first.current = '';
-      if (x.found && autoFill && (typed || !cur.current.name.trim()) && (nameDiff(cur.current.name, x.name) || !cur.current.name.trim() || (x.address && cur.current.address.trim() !== x.address.trim()))) {
-        setPrev({ ...cur.current }); onApply({ name: x.name || cur.current.name, address: x.address || cur.current.address });
+      const addrTrong = !cur.current.address.trim(); const lay = fillAddr && addrTrong && !!x.address;
+      if (x.found && autoFill && (typed || !cur.current.name.trim()) && (nameDiff(cur.current.name, x.name) || !cur.current.name.trim() || lay)) {
+        setPrev({ ...cur.current }); onApply({ name: x.name || cur.current.name, address: lay ? x.address : cur.current.address });
       }
     } catch (e: any) { setR(null); setErr(e.message || String(e)); onResult?.(null); }
     finally { setBusy(false); }
@@ -42,7 +45,8 @@ export function MstCheck({ mst, name, address, onApply, onResult, autoFill = tru
       {r.warnings.map((w, i) => <div key={i} className="mt-0.5 font-semibold">⚠ {w}</div>)}
       {(khacTen || khacDc) && <div className="mt-1">Thông tin đang nhập khác đăng ký thuế{khacTen ? ' (tên)' : ''}{khacDc ? ' (địa chỉ)' : ''}.
         <button type="button" className="ml-1 font-semibold underline" onClick={() => { setPrev({ name, address }); onApply({ name: r.name || name, address: r.address || address }); }}>Điền theo đăng ký thuế</button></div>}
-      {prev && !khacTen && !khacDc && <div className="mt-1">Đã tự điền tên + địa chỉ theo đăng ký thuế. <button type="button" className="font-semibold underline" onClick={() => { onApply(prev); setPrev(null); }}>↶ Giữ thông tin cũ</button></div>}
+      {khacDc && !khacTen && <div className="mt-0.5 opacity-80">Địa chỉ đang dùng theo thông tin khách (mặc định).</div>}
+      {prev && !khacTen && !khacDc && <div className="mt-1">Đã tự điền {prev.address.trim() ? 'tên' : 'tên + địa chỉ'} theo đăng ký thuế. <button type="button" className="font-semibold underline" onClick={() => { onApply(prev); setPrev(null); }}>↶ Giữ thông tin cũ</button></div>}
     </> : lw.map((w, i) => <div key={i} className="font-semibold">⚠ {w}</div>)}
   </div>;
 }

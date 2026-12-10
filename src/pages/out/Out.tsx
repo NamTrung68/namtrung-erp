@@ -385,6 +385,9 @@ export function InvoiceEditor({ items, inv, onClose, onDone }: { items?: any[]; 
   const { data: buyers, reload: reloadBuyers } = useLoad(() => c?.id ? db.from<any[]>('out_buyers').select('*').eq('customer_id', c.id).order('is_default', { asc: false }).order('created_at', { asc: false }) : Promise.resolve([]), [c?.id]);
   // Bản 23: khách có pháp nhân mặc định → tự điền khi tạo yêu cầu mới
   React.useEffect(() => { const d = (buyers || []).find((x: any) => x.is_default); if (!inv && d) setB((y: any) => y.name ? y : { ...y, name: d.name, mst: d.tax_code || '', addr: d.address || '', email: d.email || '' }); }, [buyers]);
+  // Bản 74: địa chỉ HĐ mặc định = thông tin khách (địa chỉ pháp nhân trong hồ sơ khách) — điền khi ô địa chỉ còn trống, không lấy địa chỉ đăng ký thuế
+  const cAddr = c ? String(c.legal_address || c.address || '').trim() : '';
+  React.useEffect(() => { if (!inv && cAddr) setB((y: any) => (y.addr || '').trim() ? y : { ...y, addr: cAddr }); }, [c?.id, cAddr]);
   const setDefault = (id: string) => run(async () => { await db.rpc('out_buyer_set_default', { p_id: id }); reloadBuyers(); }, 'Đã đặt pháp nhân mặc định');
   const [b, setB] = useState<any>(() => { if (inv) return { name: inv.buyer_name || '', mst: inv.tax_code || '', addr: inv.address || '', email: inv.email || '', pay: inv.payment || 'TM/CK', note: inv.note || '' };
     // dòng đã xuất nháp trên sổ cũ: điền sẵn thông tin xuất HĐ sale đã báo
@@ -432,8 +435,8 @@ export function InvoiceEditor({ items, inv, onClose, onDone }: { items?: any[]; 
         <Field className="col-span-2" label="Tên đơn vị mua hàng *"><Input value={b.name} onChange={e => setF('name', e.target.value)} placeholder="HỘ KINH DOANH … / CÔNG TY …" /></Field>
         <Field label="Mã số thuế" hint={look}><Input value={b.mst} onChange={e => setF('mst', e.target.value.replace(/\s/g, ''))} onBlur={() => lookup()} /></Field>
         <Field label="Hình thức thanh toán"><Select options={[['TM/CK', 'TM/CK'], ['CK', 'CK'], ['TM', 'TM']]} value={b.pay} onChange={v => setF('pay', v)} /></Field>
-        <MstCheck className="col-span-2" mst={b.mst} name={b.name} address={b.addr} onApply={v => setB((x: any) => ({ ...x, name: v.name, addr: v.address }))} onResult={setMchk} />
-        <Field className="col-span-2" label="Địa chỉ"><Input value={b.addr} onChange={e => setF('addr', e.target.value)} /></Field>
+        <MstCheck className="col-span-2" mst={b.mst} name={b.name} address={b.addr} fillAddr={!cid0 && !cus || (!!c && !cAddr)} onApply={v => setB((x: any) => ({ ...x, name: v.name, addr: v.address }))} onResult={setMchk} />
+        <Field className="col-span-2" label="Địa chỉ" hint={cAddr && (b.addr || '').trim() === cAddr ? 'Theo thông tin khách (mặc định)' : 'Mặc định theo thông tin khách — muốn dùng địa chỉ đăng ký thuế thì bấm “Điền theo đăng ký thuế” ở ô MST'}><Input value={b.addr} onChange={e => setF('addr', e.target.value)} /></Field>
         <Field className="col-span-2" label="Email nhận HĐ"><Input value={b.email} onChange={e => setF('email', e.target.value)} /></Field>
       </div></div>
     <div className="mt-3 space-y-2 sm:hidden">{ls.map((l, i) => { const g = giaCheck(Number(l.gia || 0), l.item?.dg_nhap ?? null, l.item?.gia_khach ?? null, cfg.bien_nt_min);
