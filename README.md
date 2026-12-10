@@ -539,3 +539,13 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - **Giao diện:** Duyệt đơn → tick **"Xem đơn đã duyệt"** → nút **Sửa loại** cạnh nhãn "Đã duyệt".
 - Đơn của Đào Bích Ngọc đã được sửa tay trên CSDL ngày 08/12/2026 (Việc riêng → Phép năm, còn 1,5 ngày phép).
 - **Migration** `0075_v73.sql`. **Test:** `supabase/tests/99zp_v73.sql`.
+
+## Bản 74 — Hóa đơn của tôi: địa chỉ theo thông tin khách + thông tin xe dưới mã HĐ đã ký (10/12/2026)
+
+- **Địa chỉ HĐ mặc định = thông tin khách**, không còn tự lấy theo thông tin đăng ký thuế:
+  - Lập / sửa phiếu xuất HĐ (`InvoiceEditor`): ô địa chỉ trống → tự điền **địa chỉ pháp nhân trong hồ sơ khách** (`customers.legal_address`, không có thì `address`). Pháp nhân mặc định ★ / thông tin sổ cũ vẫn ưu tiên như trước (đều là thông tin khách).
+  - Ô kiểm tra MST (`MstCheck`): tự điền chỉ đổi **tên** theo đăng ký thuế, **không đè địa chỉ đang có**. Địa chỉ đăng ký thuế chỉ tự điền khi ô địa chỉ trống và khách không có địa chỉ trong hồ sơ. Muốn dùng địa chỉ thuế: bấm **"Điền theo đăng ký thuế"** (vẫn hiện khi hai địa chỉ khác nhau).
+  - Trước bản này: chọn khách có pháp nhân mặc định → MST được điền → ô kiểm MST coi như vừa gõ và đè luôn địa chỉ bằng địa chỉ đăng ký thuế.
+- **Tab Đã ký** (Hóa đơn của tôi, Lưu trữ HĐ đã ký): dưới mã phiếu (VD XHD00516) hiện **🚚 N xe** + tên / mã xe đối soát (tối đa 3, rê chuột xem đủ kèm ngày xe). Xe lấy theo đường dòng phiếu → dòng HĐ APT → dòng nháp đã ghép → xe (`acc_trucks.name`); phiếu có dòng chưa ghép nháp thì không tính xe đó.
+- Hàm mới `out_invoice_xe(p_ids uuid[])` — phạm vi xem như `out_invoices_page` (kế toán / BGĐ thấy hết, sale / trưởng nhóm / CSKH trong phạm vi). Không đổi bảng / dữ liệu.
+- **Migration** `0076_v74.sql`. **Test:** `supabase/tests/99zq_v74.sql`.

@@ -49,17 +49,21 @@ function useInv(statuses: string[], extra: Record<string, any> = {}, dep: any[] 
   }, [statuses.join(), JSON.stringify(extra), ...dep]);
 }
 /** Danh sách phiếu HĐ — tự phân trang (20/trang mặc định, nhớ số dòng/trang theo pk) */
-function InvRows({ rows, loading, onOpen, empty, action, sale = false, sel, onSel, pk = 'hd_rows', pn = false }: { rows: any[]; loading: boolean; onOpen: (id: string) => void; empty: string; action?: (v: any) => React.ReactNode; sale?: boolean; sel?: Record<string, boolean>; onSel?: (id: string, on: boolean) => void; pk?: string; pn?: boolean }) {
+function InvRows({ rows, loading, onOpen, empty, action, sale = false, sel, onSel, pk = 'hd_rows', pn = false, xe = false }: { rows: any[]; loading: boolean; onOpen: (id: string) => void; empty: string; action?: (v: any) => React.ReactNode; sale?: boolean; sel?: Record<string, boolean>; onSel?: (id: string, on: boolean) => void; pk?: string; pn?: boolean; xe?: boolean }) {
   const a = useApp(); const pg = usePager(pk, [rows.length]);
   const pnIds = pn ? pg.slice(rows).map(v => v.id).join(',') : '';
   const { data: pnc } = useLoad(() => pnIds ? pnCheck(pnIds.split(',')).catch(() => ({})) : Promise.resolve({} as Record<string, any>), [pnIds]);
+  // Bản 74: thông tin xe hàng (số xe + tên / mã xe) của các phiếu trên trang
+  const xeIds = xe ? pg.slice(rows).map(v => v.id).join(',') : '';
+  const { data: xec } = useLoad(() => xeIds ? db.rpc<Record<string, XeInfo>>('out_invoice_xe', { p_ids: xeIds.split(',') }).catch(() => ({})) : Promise.resolve({} as Record<string, XeInfo>), [xeIds]);
   if (loading && !rows.length) return <Loading />;
   if (!rows.length) return empty ? <div className="px-4 py-6 text-center text-sm text-ink-400">{empty}</div> : null;
   return <><div className="divide-y divide-ink-100">{pg.slice(rows).map(v => { const [who, what] = nextStep(v); const tong = Number(v.tien_hang || 0) + Number(v.tien_thue || 0);
     return <div key={v.id} className={cx('flex cursor-pointer flex-wrap items-center gap-x-5 gap-y-1.5 px-4 py-3 hover:bg-ink-50', sel?.[v.id] && 'bg-brand-50/60')} onClick={() => onOpen(v.id)}>
       {onSel && <input type="checkbox" className="h-5 w-5" checked={!!sel?.[v.id]} onClick={e => e.stopPropagation()} onChange={e => onSel(v.id, e.target.checked)} />}
       <div className="w-28 shrink-0"><div className="text-[15px] font-bold text-ink-900">{v.code}{v.version > 1 && <span className="ml-1 text-[11px] font-normal text-ink-500">v{v.version}</span>}</div>
-        <div className="text-[11px] text-ink-400">{fmtDateTime(v.status_at)}</div></div>
+        <div className="text-[11px] text-ink-400">{fmtDateTime(v.status_at)}</div>
+        {xe && <XeTag x={(xec as any)?.[v.id]} />}</div>
       {/* Bản 36: tên đơn vị to hơn; MST nổi bật (⧉ copy · 🔍 lấy thông tin); ID đơn + sale thành nhãn; mã hàng rõ hơn */}
       <div className="min-w-[220px] flex-1">
         <div className="line-clamp-1 text-[15px] font-semibold leading-snug text-ink-900">{v.buyer_name || '—'}</div>
@@ -76,6 +80,16 @@ function InvRows({ rows, loading, onOpen, empty, action, sale = false, sel, onSe
         {who && <div className="mt-0.5 text-[11px] text-ink-500"><b className={who === 'Sale' ? 'text-brand-700' : 'text-amber-700'}>{who}</b>: {what}</div>}</div>
       {action && <div onClick={e => e.stopPropagation()}>{action(v)}</div>}
     </div>; })}</div><Pager p={pg} total={rows.length} /></>;
+}
+/** Bản 74: dưới mã HĐ — số xe hàng + tên / mã xe đối soát (theo dòng nháp đã ghép) */
+type XeInfo = { n: number; xe: { ten: string; ngay: string | null }[] };
+function XeTag({ x }: { x?: XeInfo }) {
+  if (!x || !x.n) return null;
+  const ds = x.xe || [];
+  return <div className="mt-1 text-[11px] leading-tight text-ink-600" title={ds.map(t => t.ten + (t.ngay ? ' · ' + fmtDate(t.ngay) : '')).join('\n')}>
+    <b className="text-ink-800">🚚 {x.n} xe</b>
+    {ds.slice(0, 3).map(t => <div key={t.ten + (t.ngay || '')} className="break-all font-mono text-ink-700">{t.ten}</div>)}
+    {ds.length > 3 && <div className="text-ink-400">+{ds.length - 3} xe</div>}</div>;
 }
 function Block({ n, title, sub, actions, children, tone }: { n?: string; title: string; sub?: React.ReactNode; actions?: React.ReactNode; children?: React.ReactNode; tone?: 'red' | 'amber' }) {
   return <section className="mb-4 overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-soft">
@@ -142,7 +156,7 @@ function KyTab({ sale, hd, rev, onOpen, onShipped, limit }: { sale: string; hd: 
   const { data, loading } = useInv(['da_ky'], { sale, hd, dir: 'desc', limit: limit || 500 }, [rev]); // bản 45: đã phân trang → lấy 500 HĐ mới nhất (thay cho màn Lưu trữ riêng)
   const [ship, setShip] = useState<{ ids: string[]; clear: () => void } | null>(null);
   return <><p className="mb-3 text-sm text-ink-600">Bấm mã tra cứu (ô xanh) để xem HĐ trên MISA, <b>⬇ Tải HĐ (PDF)</b> để tải bản đã ký (lưu sẵn trên Drive công ty). Cột bên phải: 🧾 Đơn đặt hàng · 🚚 Biên bản giao nhận · 📜 HĐ mua bán / 🤝 HĐ nguyên tắc · 🗂️ Cả bộ (ĐĐH + BBGN + HĐ đã ký) — ô có ✓ là đã tải. Dưới biểu tượng là <b>trạng thái hồ sơ</b>; bấm ⋯ để đánh dấu đã gửi khách hoặc tải bản đã ký lên. Ngày chứng từ = ngày HĐ đã ký.</p>
-    <KyList data={data} onShip={(ids, clear) => setShip({ ids, clear })} render={(rows, sel, onSel, st, reload) => <Card bodyClass="p-0"><InvRows rows={rows} loading={loading} onOpen={onOpen} empty="Chưa có HĐ đã ký" sale sel={sel} onSel={onSel} pk="hd_ky"
+    <KyList data={data} onShip={(ids, clear) => setShip({ ids, clear })} render={(rows, sel, onSel, st, reload) => <Card bodyClass="p-0"><InvRows rows={rows} loading={loading} onOpen={onOpen} empty="Chưa có HĐ đã ký" sale xe sel={sel} onSel={onSel} pk="hd_ky"
       action={v => <div className="flex flex-wrap items-center gap-2">{v.ky_v ? <ZaloSendBtn v={v} kind="ky" /> : null}<DocBtns v={v} st={st[v.id] || null} onChanged={reload} compact /></div>} /></Card>} />
     {ship && <ShipCreate ids={ship.ids} onClose={() => setShip(null)} onDone={() => { ship.clear(); setShip(null); onShipped?.(); }} />}</>;
 }
