@@ -86,10 +86,11 @@ type XeInfo = { n: number; xe: { ten: string; ngay: string | null }[] };
 function XeTag({ x }: { x?: XeInfo }) {
   if (!x || !x.n) return null;
   const ds = x.xe || [];
-  return <div className="mt-1 text-[11px] leading-tight text-ink-600" title={ds.map(t => t.ten + (t.ngay ? ' · ' + fmtDate(t.ngay) : '')).join('\n')}>
-    <b className="text-ink-800">🚚 {x.n} xe</b>
-    {ds.slice(0, 3).map(t => <div key={t.ten + (t.ngay || '')} className="break-all font-mono text-ink-700">{t.ten}</div>)}
-    {ds.length > 3 && <div className="text-ink-400">+{ds.length - 3} xe</div>}</div>;
+  // Bản 75: tên xe to, đậm, dạng nhãn — hiện đủ mọi xe (không cắt bớt)
+  return <div className="mt-1.5 flex flex-col items-start gap-1" title={ds.map(t => t.ten + (t.ngay ? ' · ' + fmtDate(t.ngay) : '')).join('\n')}>
+    {ds.map(t => <span key={t.ten + (t.ngay || '')} className="inline-flex max-w-full items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[14px] font-bold leading-tight text-amber-900 ring-1 ring-amber-300">
+      <span className="text-[12px]">🚚</span><span className="break-all">{t.ten}</span></span>)}
+    {x.n > 1 && <span className="text-[11px] font-semibold text-ink-500">{x.n} xe</span>}</div>;
 }
 function Block({ n, title, sub, actions, children, tone }: { n?: string; title: string; sub?: React.ReactNode; actions?: React.ReactNode; children?: React.ReactNode; tone?: 'red' | 'amber' }) {
   return <section className="mb-4 overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-soft">

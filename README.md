@@ -549,3 +549,9 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - **Tab Đã ký** (Hóa đơn của tôi, Lưu trữ HĐ đã ký): dưới mã phiếu (VD XHD00516) hiện **🚚 N xe** + tên / mã xe đối soát (tối đa 3, rê chuột xem đủ kèm ngày xe). Xe lấy theo đường dòng phiếu → dòng HĐ APT → dòng nháp đã ghép → xe (`acc_trucks.name`); phiếu có dòng chưa ghép nháp thì không tính xe đó.
 - Hàm mới `out_invoice_xe(p_ids uuid[])` — phạm vi xem như `out_invoices_page` (kế toán / BGĐ thấy hết, sale / trưởng nhóm / CSKH trong phạm vi). Không đổi bảng / dữ liệu.
 - **Migration** `0076_v74.sql`. **Test:** `supabase/tests/99zq_v74.sql`.
+
+## Bản 75 — Tên xe dưới mã HĐ đã ký to, rõ hơn (10/12/2026)
+
+- Tab **Đã ký**: tên xe dưới mã phiếu (VD XHD00516 → **🚚 Xe0412**) hiển thị dạng nhãn vàng, chữ 14px đậm thay cho chữ 11px xám.
+- Hiện **đủ mọi xe** của phiếu (bỏ giới hạn 3 xe); phiếu nhiều xe có thêm dòng "N xe". Rê chuột vẫn xem kèm ngày xe.
+- Chỉ đổi giao diện (`src/pages/hd/Hd.tsx` → `XeTag`), không có migration.
