@@ -555,3 +555,18 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - Tab **Đã ký**: tên xe dưới mã phiếu (VD XHD00516 → **🚚 Xe0412**) hiển thị dạng nhãn vàng, chữ 14px đậm thay cho chữ 11px xám.
 - Hiện **đủ mọi xe** của phiếu (bỏ giới hạn 3 xe); phiếu nhiều xe có thêm dòng "N xe". Rê chuột vẫn xem kèm ngày xe.
 - Chỉ đổi giao diện (`src/pages/hd/Hd.tsx` → `XeTag`), không có migration.
+
+## Bản 76 — Loại dòng HĐ đầu vào không thuộc hệ thống (21/12/2026)
+
+- **Vấn đề:** HĐ chính thức APT đôi khi **xuất gộp hàng của bên khác** vào HĐ của Nam Trung (VD HĐ 203 — 58 dòng, 14 dòng của xe `xe2311`, 44 dòng không phải hàng Nam Trung), hoặc kế toán nạp nhầm / trùng. Các dòng này không ghép được nháp xe nào nên nằm mãi ở khu **"Dòng HĐ cần kế toán xử lý"** và số đếm "Dòng HĐ chưa ghép nháp".
+- **Bàn làm việc kế toán** (`#/hd/kt`), khu "Dòng HĐ cần kế toán xử lý":
+  - Khung vàng tóm tắt dòng **chưa ghép nháp theo HĐ** (số HĐ · ký hiệu · NCC · số dòng · tiền) + nút **Loại cả HĐ** — chỉ loại dòng chưa ghép của HĐ đó, dòng đã ghép nháp giữ nguyên.
+  - Mỗi dòng chưa ghép có ô tick + nút **Loại**; tick nhiều dòng → **Loại N dòng đã chọn**. Dòng lệch nháp (khóa) không loại được — vẫn xử lý lệch như cũ.
+  - Bắt buộc **lý do**: chọn mẫu (*Không phải hàng Nam Trung – APT xuất gộp chung HĐ*, *Nạp nhầm HĐ*, *Dòng trùng*) hoặc tự ghi. Lưu người loại + thời điểm.
+  - Mục **Đã loại khỏi hệ thống (N dòng · M HĐ)** (thu gọn, dưới danh sách): gom theo HĐ, xem lý do / người loại, **↺ Khôi phục** từng dòng hoặc **cả HĐ**.
+  - Danh sách cần xử lý tải tối đa 200 dòng mỗi loại (trước: 30).
+- **Dòng bị loại rời bảng gốc HĐ** (`out_items` → `out_items_loai`, giữ nguyên bản ghi đầy đủ trong `data`) nên tự biến khỏi **mọi** chỗ trong ERP: khu cần xử lý, số đếm, Sẵn sàng xuất của sale, báo cáo tồn HĐ đầu vào, Excel HĐ chính thức / VAT dự kiến, Danh mục VTHH (AMIS). Việc xử lý chứng từ với APT / sổ thuế trên MISA làm ngoài ERP.
+- **Nạp lại HĐ** (HĐ chính thức APT, sổ Excel, HĐ tồn): dòng đã loại **không vào lại** — khớp theo mã hàng + phần, hoặc số HĐ + ký hiệu + STT dòng (mã hàng tự sinh có đổi vẫn nhận ra). Thông báo nạp báo "bỏ qua N dòng đã loại khỏi hệ thống". Nếu thật ra là hàng của mình (VD file xe nạp sau): **khôi phục** rồi nạp lại HĐ để ghép.
+- **Server kiểm lại:** chỉ Kế toán / BGĐ / Admin (`app.is_acc`); chỉ loại dòng **chưa ghép nháp** (`acc_line_id` trống) và **chưa vào phiếu xuất HĐ nào**; lỗi 1 dòng → cả lô không loại. Khôi phục bị chặn nếu mã hàng đã có lại trong ERP. Lịch sử sự kiện của dòng (`out_events`) được giữ và gắn lại khi khôi phục; ghi sự kiện `loai` / `khoi_phuc`.
+- Hàm mới `out_items_loai_bo(p_ids uuid[], p_ly_do text)`, `out_items_khoi_phuc(p_ids uuid[])`, `app.out_item_da_loai(jsonb)`; sửa `out_items_import` (trả thêm `loai`), `out_items_import_ton`. Bảng `out_items_loai` — RLS chỉ Kế toán / BGĐ / Admin đọc, ghi chỉ qua hàm.
+- **Migration** `0077_v76.sql`. **Test:** `supabase/tests/99zr_v76.sql`; e2e tay `tests/e2e/v76.cjs`.

@@ -313,9 +313,9 @@ export function ImportSo({ onClose, onDone }: { onClose: () => void; onDone: () 
       setRes({ ...p, orders, buyers }); } catch (e: any) { setErr(e.message || String(e)); } };
   const save = () => run(async () => {
     const rows = res.rows.map((r: any) => ({ ...r, row: undefined })); const msg: string[] = [];
-    if (rows.length) { let nn = 0, nu = 0;
-      for (let i = 0; i < rows.length; i += 150) { setStep(`Đang nạp sổ ${Math.min(i + 150, rows.length)}/${rows.length}…`); const x = await db.rpc<any>('out_items_import', { p_rows: rows.slice(i, i + 150) }); nn += x.new; nu += x.upd; }
-      msg.push(`${nn} dòng mới, ${nu} dòng cập nhật`);
+    if (rows.length) { let nn = 0, nu = 0, nb = 0;
+      for (let i = 0; i < rows.length; i += 150) { setStep(`Đang nạp sổ ${Math.min(i + 150, rows.length)}/${rows.length}…`); const x = await db.rpc<any>('out_items_import', { p_rows: rows.slice(i, i + 150) }); nn += x.new; nu += x.upd; nb += x.loai || 0; }
+      msg.push(`${nn} dòng mới, ${nu} dòng cập nhật${nb ? `, bỏ qua ${nb} dòng đã loại khỏi hệ thống` : ''}`);
       const leg = res.legacy; let nl = 0;
       for (let i = 0; i < leg.length; i += 40) { setStep(`Đang chuyển dòng đã ký / đã xuất nháp ${Math.min(i + 40, leg.length)}/${leg.length}…`); nl += await db.rpc<number>('out_legacy_import', { p_legacy: leg.slice(i, i + 40) }); }
       if (nl) msg.push(`${nl} phiếu từ sổ cũ (đã ký / đã xuất nháp)`); }
