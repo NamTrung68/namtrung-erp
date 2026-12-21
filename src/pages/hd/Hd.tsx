@@ -27,6 +27,7 @@ import { MstChip } from '../../components/MstCheck';
 import { Pager, usePager } from '../../components/Pager';
 import { PnTag, pnCheck, pnLabel, type PnCheck } from './PnCheck';
 import { ZaloSendBtn } from '../../components/ZaloSend';
+import { DaLoai, askLyDo, idsChuaGhepHd } from './LoaiHd';
 
 // ---------------- dùng chung ----------------
 const bien = (t: any) => (Number(t.gia_khach) > 0 && Number(t.dg_nhap) > 0 ? Number(t.gia_khach) / Number(t.dg_nhap) - 1 : null);
@@ -290,7 +291,7 @@ export function HdKeToan() {
   const { data: trucks } = useLoad(() => db.from<any[]>('acc_trucks').select('id,name,truck_date,stats,created_at,is_test').order('created_at', { asc: false }).limit(5), [rev]);
   const { data: blk } = useLoad(() => db.from<any[]>('acc_lines').select('truck_id,status,sale_id').in('status', ['blocked', 'replied', 'pending_approval']).eq('is_test', false).limit(5000), [rev]);
   const { data: lech, loading: lLoad } = useLoad(async () => {
-    const [x, y] = await Promise.all(['lech', 'chua_ghep'].map(f => db.rpc<any>('out_items_page', { p: { mode: 'acc', f, offset: 0, limit: 30 } })));
+    const [x, y] = await Promise.all(['lech', 'chua_ghep'].map(f => db.rpc<any>('out_items_page', { p: { mode: 'acc', f, offset: 0, limit: 200 } })));
     return [...(x?.rows || []), ...(y?.rows || [])];
   }, [rev]);
   const moi = useInv(['cho_duyet_gia', 'cho_nhap'], { flag: '' }, [rev]);
@@ -300,6 +301,19 @@ export function HdKeToan() {
   const onSel = (id: string, on: boolean) => setPick(p => ({ ...p, [id]: on }));
   const ky = useInv(['xac_nhan_ky'], {}, [rev]);
   const pgLech = usePager('kt_lech', [(lech || []).length]);
+  // Bản 76: loại dòng HĐ không thuộc hệ thống (chỉ dòng chưa ghép nháp)
+  const [pickL, setPickL] = useState<Record<string, boolean>>({});
+  const chuaGhep = (lech || []).filter(t => !locked(t));
+  const hdChuaGhep = useMemo(() => { const m = new Map<string, { so: string; kh: string | null; ncc: string; n: number; tien: number }>();
+    for (const t of chuaGhep) { const k = `${t.so_hd_vao}|${t.ky_hieu || ''}`; const g = m.get(k) || { so: t.so_hd_vao, kh: t.ky_hieu || null, ncc: t.ncc || '', n: 0, tien: 0 };
+      g.n++; g.tien += Number(t.sl_nhap || 0) * Number(t.dg_nhap || 0); m.set(k, g); }
+    return Array.from(m.values()); }, [lech]);
+  const pickedL = chuaGhep.filter(t => pickL[t.id]);
+  const loaiBo = (getIds: () => Promise<string[]> | string[], moTa: React.ReactNode) => run(async () => {
+    const ids = await getIds(); if (!ids.length) { toast.info('Không còn dòng chưa ghép nào để loại'); return; }
+    const lyDo = await askLyDo(ids.length, moTa); if (!lyDo) return;
+    const r = await db.rpc<any>('out_items_loai_bo', { p_ids: ids, p_ly_do: lyDo }); setPickL({}); reload(); toast.ok(`Đã loại ${r.n} dòng khỏi hệ thống`);
+  });
   const traSua = useInv(['tra_sua', 'da_nhap'], {}, [rev]);
   if (!acc) return <Layout title="Bàn làm việc kế toán"><Card>Chỉ Kế toán, BGĐ.</Card></Layout>;
   const S = st || {}; const rows = moi.data || [];
@@ -344,13 +358,23 @@ export function HdKeToan() {
         <span className="text-ink-400">Đọc theo tiêu đề cột — thêm / đổi thứ tự cột vẫn được.</span></div>
       {(trucks || []).length > 0 && <div className="flex flex-wrap gap-2 border-b border-ink-100 px-4 py-2 text-xs">Xe gần đây: {(trucks || []).map(t => { const n = (blk || []).filter(l => l.truck_id === t.id && l.status === 'blocked').length;
         return <button key={t.id} onClick={() => go('/acc?truck=' + t.id)} className="rounded-lg border border-ink-200 px-2 py-1 hover:border-brand-400"><b>{t.name}</b>{t.is_test ? ' (thử)' : ''} · {t.stats?.apt ?? 0} dòng · khớp mã {t.stats?.khop_ma ?? '—'} · theo đơn {t.stats?.ghep_don ?? '—'}{n ? <span className="ml-1 font-semibold text-red-600">· {n} chờ sale</span> : ''}</button>; })}</div>}
-      <div className="px-4 pt-3 text-sm font-semibold text-ink-800">Dòng HĐ cần kế toán xử lý</div>
+      <div className="flex flex-wrap items-center gap-2 px-4 pt-3"><div className="flex-1 text-sm font-semibold text-ink-800">Dòng HĐ cần kế toán xử lý</div>
+        {pickedL.length > 0 && <><button className="text-xs text-ink-500 underline" onClick={() => setPickL({})}>Bỏ chọn</button>
+          <Button size="sm" variant="danger" loading={busy} onClick={() => loaiBo(() => pickedL.map(t => t.id), <>{pickedL.length} dòng đã chọn · {money(pickedL.reduce((s, t) => s + Number(t.sl_nhap || 0) * Number(t.dg_nhap || 0), 0))}</>)}>Loại {pickedL.length} dòng đã chọn</Button></>}</div>
+      {hdChuaGhep.length > 0 && <div className="mx-4 mt-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-900">
+        <div className="mb-1">Dòng <b>chưa ghép nháp</b> theo HĐ — không phải hàng Nam Trung (APT xuất gộp, nạp nhầm, trùng) thì <b>loại khỏi hệ thống</b>; hàng của mình thì <b>ghép tay</b> hoặc nạp file xe còn thiếu.</div>
+        <div className="flex flex-wrap gap-2">{hdChuaGhep.map(g => <span key={g.so + '|' + (g.kh || '')} className="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-white px-2 py-1">
+          <span><b>HĐ {g.so}</b>{g.kh ? ` · ${g.kh}` : ''}{g.ncc ? ` · ${g.ncc}` : ''} · {g.n} dòng · {money(g.tien)}</span>
+          <Button size="sm" variant="danger" disabled={busy} onClick={() => loaiBo(() => idsChuaGhepHd(g.so, g.kh), <>Toàn bộ dòng <b>chưa ghép nháp</b> của <b>HĐ {g.so}</b>{g.ncc ? ` (${g.ncc})` : ''}. Dòng đã ghép nháp của HĐ này giữ nguyên.</>)}>Loại cả HĐ</Button></span>)}</div></div>}
       {lLoad ? <Loading /> : !(lech || []).length ? <div className="px-4 py-4 text-sm text-ink-400">Không có dòng lệch hay chưa ghép. 👍</div> :
         <><div className="divide-y divide-ink-100">{pgLech.slice(lech || []).map(t => <div key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
+          <input type="checkbox" className="h-4 w-4" disabled={locked(t)} title={locked(t) ? 'Dòng lệch nháp — xử lý lệch, không loại' : 'Chọn để loại khỏi hệ thống'} checked={!!pickL[t.id]} onChange={e => setPickL(p => ({ ...p, [t.id]: e.target.checked }))} />
           <div className="w-44 text-xs font-semibold">{t.ma_hang}<div className="font-normal text-ink-500">HĐ {t.so_hd_vao} · {fmtDate(t.ngay_vao)}</div></div>
           <div className="min-w-[220px] flex-1"><div className="line-clamp-1">{t.ten}</div><div className="text-xs">{locked(t) ? <span className="font-semibold text-red-600">⛔ {t.lech_note}</span> : <span className="text-amber-700">Chưa ghép được dòng nháp (tên / SL không khớp)</span>}</div></div>
           <div className="w-24 text-right text-xs">SL {num(t.sl_nhap, 2)}<div><Money v={t.dg_nhap} /></div></div>
-          <Button size="sm" variant={locked(t) ? 'danger' : undefined} onClick={() => setLechT(t)}>{locked(t) ? 'Xử lý lệch' : 'Ghép tay'}</Button></div>)}</div><Pager p={pgLech} total={(lech || []).length} /></>}
+          <Button size="sm" variant={locked(t) ? 'danger' : undefined} onClick={() => setLechT(t)}>{locked(t) ? 'Xử lý lệch' : 'Ghép tay'}</Button>
+          {!locked(t) && <Button size="sm" disabled={busy} onClick={() => loaiBo(() => [t.id], <>Dòng <b>{t.ma_hang}</b> — HĐ {t.so_hd_vao}: {t.ten}</>)}>Loại</Button>}</div>)}</div><Pager p={pgLech} total={(lech || []).length} /></>}
+      <DaLoai rev={rev} onChanged={reload} />
     </Block>
 
     <Block n="2" title={api ? 'Yêu cầu mới → tạo nháp MISA' : 'Yêu cầu mới → export MISA'} sub={<>Chỉ yêu cầu đã gửi (biên 2–4%, hoặc đã được duyệt giá). Tạo nháp / export xong, sale không hủy được nữa. {api ? <><b>⚡ API</b>: tick phiếu (hoặc để trống = mọi phiếu sẵn sàng) → ERP kiểm, gửi MISA, lấy PDF, báo sale. <b>Làm tay</b> khi MISA lỗi: Excel → nhập MISA → khối ③. </> : <>Yêu cầu <b>đã export</b> vẫn nằm đây tới khi nạp PDF nháp. </>}<b>{chuaExport.length}</b> chưa tạo nháp · <b>{choPdf.length}</b> chờ PDF nháp.

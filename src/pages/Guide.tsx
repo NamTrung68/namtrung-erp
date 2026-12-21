@@ -182,6 +182,7 @@ Dòng bị chặn mà cần mở (có lý do chính đáng) → người đượ
 ### Xử lý dòng lỗi (khu "Dòng HĐ cần kế toán xử lý")
 - **Lệch nháp → khóa**: kiểm với APT; đúng thì **chấp nhận kèm lý do**, sai thì yêu cầu APT sửa.
 - **Chưa ghép được dòng nháp** (tên / SL không khớp): **ghép tay** vào đúng dòng nháp.
+- **Không phải hàng Nam Trung** (APT xuất gộp chung HĐ), nạp nhầm, trùng: bấm **Loại** ở dòng, tick nhiều dòng → **Loại N dòng đã chọn**, hoặc **Loại cả HĐ** ở khung vàng (chỉ loại dòng chưa ghép của HĐ). Bắt buộc ghi lý do. Dòng bị loại biến khỏi toàn bộ ERP (cả Excel, báo cáo tồn) và nạp lại HĐ không vào lại. Loại nhầm → mở **Đã loại khỏi hệ thống** → **↺ Khôi phục**.
 - Dòng sạch tự chuyển sang **"Sẵn sàng xuất"** của sale phụ trách.
 
 > Sau chu kỳ 2, hàng đã có HĐ đầu vào mà sale chưa xuất → hiện trong **Báo cáo tồn HĐ đầu vào** ở [Duyệt giá & tồn HĐ](#/hd/ql).` },

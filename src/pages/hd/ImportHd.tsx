@@ -83,12 +83,12 @@ export function ImportHd({ onClose, onDone }: { onClose: () => void; onDone: () 
       if (ids.length) { setStep(`Gắn username ${u} cho ${md}…`); await db.rpc('acc_lines_set_kh', { p_ids: ids, p_username: u }); } }
     if (xmlSoBad) throw new Error('Điền số HĐ cho từng file XML'); if (xmlSoDup) throw new Error('2 file XML trùng số HĐ + ký hiệu');
     const out = res.map(m => { const { fi, ...r } = rows![m.i]; return { ...r, acc_line_id: m.line?.id || null }; });
-    let nn = 0, nu = 0;
-    for (let i = 0; i < out.length; i += 150) { setStep(`Đang lưu ${Math.min(i + 150, out.length)}/${out.length}…`); const x = await db.rpc<any>('out_items_import', { p_rows: out.slice(i, i + 150) }); nn += x.new; nu += x.upd; }
+    let nn = 0, nu = 0, nl = 0;
+    for (let i = 0; i < out.length; i += 150) { setStep(`Đang lưu ${Math.min(i + 150, out.length)}/${out.length}…`); const x = await db.rpc<any>('out_items_import', { p_rows: out.slice(i, i + 150) }); nn += x.new; nu += x.upd; nl += x.loai || 0; }
     const goc = mode === 'xml' ? xf.map(f => ({ fl: f.file, name: `HD_${soHdKey(f.so)}_${f.hd.ky_hieu || ''}.xml` })) : file ? [{ fl: file, name: file.name }] : [];
     if (goc.length && driveReady(a.settings.drive)) { setStep('Lưu file gốc lên Google Drive…');
       for (const g of goc) await saveToDrive(a.settings.drive, g.fl, g.name, `Ke toan/HD dau vao/${(rows![0]?.ngay_vao || today()).slice(0, 7)}`).catch(e => toast.err('Lưu Drive: ' + e.message)); }
-    setStep(''); toast.ok(`Đã nạp ${nn} dòng mới, cập nhật ${nu} dòng · ${S.khop + S.gan} dòng có mã khai báo · ${S.lech} dòng khóa lệch${khCon ? ` · ${khCon} đơn còn thiếu username` : ''}`); onDone();
+    setStep(''); toast.ok(`Đã nạp ${nn} dòng mới, cập nhật ${nu} dòng${nl ? ` · bỏ qua ${nl} dòng đã loại khỏi hệ thống` : ''} · ${S.khop + S.gan} dòng có mã khai báo · ${S.lech} dòng khóa lệch${khCon ? ` · ${khCon} đơn còn thiếu username` : ''}`); onDone();
   });
   const t = (trucks || []).find(x => x.id === tId);
   return <Modal open onClose={onClose} size="xl" title="Nạp HĐ chính thức APT — đối chiếu nháp APT + file xe"
