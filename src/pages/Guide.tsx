@@ -344,6 +344,7 @@ const SYS: GuideSec[] = [
 
 ### Nghỉ phép — [Xin nghỉ](#/hr/leave)
 - Chọn loại nghỉ, ngày / buổi / theo giờ, lý do (lý do **chỉ quản lý duyệt và HCNS thấy**), người hỗ trợ khi vắng, bàn giao.
+- Số phép tính theo năm của ngày nghỉ. Phép còn lại của năm trước tự chuyển sang năm sau, dùng đến 30/06. Xin nghỉ trước được tính cả phép cộng đến tháng nghỉ.
 - Không đủ phép → chọn "Nghỉ không lương" cho phần thiếu. Xem sổ phép ở [Bảng công · Chuyên cần](#/hr/timesheet).
 - Theo dõi đơn của mình ở [Duyệt đơn](#/hr/approvals) (nhân viên chỉ xem trạng thái).
 

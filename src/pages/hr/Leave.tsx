@@ -18,26 +18,32 @@ export default function Leave() {
   const canOnBehalf = a.isLead || a.has('hcns', 'admin', 'bgd');
   const [f, setF] = useState({ for_id: '', leave_type: 'phep_nam', start_date: today(), end_date: today(), part: 'full', from_time: '09:00', to_time: '10:00', reason: '', backup_id: '', handover: '' });
   const target = f.for_id || a.me.id;
-  const { data: bal, reload: rb } = useLoad(() => db.rpc('leave_balance', { p_profile: target }), [target]);
+  // Bản 79: số phép theo NĂM CỦA NGÀY NGHỈ (xin trước sang năm sau vẫn đúng); đơn vắt 2 năm → lấy thêm số của năm sau
+  const end = f.end_date < f.start_date ? f.start_date : f.end_date; const y1 = Number(f.start_date.slice(0, 4)) || Number(today().slice(0, 4)); const y2 = Number(end.slice(0, 4)) || y1;
+  const { data: bal, reload: rb } = useLoad(() => db.rpc('leave_balance', { p_profile: target, p_year: y1, p_start: f.start_date || null, p_end: (y2 > y1 ? `${y1}-12-31` : end) || null }), [target, f.start_date, end]);
+  const { data: bal2, reload: rb2 } = useLoad<any>(async () => (y2 > y1 ? await db.rpc('leave_balance', { p_profile: target, p_year: y2, p_start: `${y2}-01-01`, p_end: end }) : null), [target, f.start_date, end]);
   const { data: mine, loading, reload } = useLoad(() => db.from('leave_requests').select('*').eq('profile_id', a.me.id).order('start_date', { asc: false }).limit(100), []);
   const { data: hol } = useLoad(() => db.from('holidays').select('day').gte('day', `${today().slice(0, 4)}-01-01`), []);
   const holidays = useMemo(() => new Set(((hol as any[]) || []).map(h => h.day)), [hol]);
   const lt = a.lk('leave_type', f.leave_type); const ex = lt?.extra || {}; const hours = !!ex.hours || (!!ex.work && f.part === 'hours'); // Bản 43: công tác / gặp khách cho chọn theo giờ
   const sched = a.people.find(p => p.id === target) ? (target === a.me.id ? a.me.work_schedule : 'office') : 'office';
-  const days = useMemo(() => {
-    if (hours || f.end_date < f.start_date) return 0; let s = 0; let d = f.start_date;
-    while (d <= f.end_date) { const v = dayValue(sched, d, holidays); s += f.start_date === f.end_date && f.part !== 'full' ? Math.min(v, 0.5) : v; d = addDays(d, 1); }
-    return s;
+  const [days, days2] = useMemo(() => {   // tổng ngày công · phần rơi vào năm sau
+    if (hours || f.end_date < f.start_date) return [0, 0]; let s = 0; let s2 = 0; let d = f.start_date;
+    while (d <= f.end_date) { const v = dayValue(sched, d, holidays); const n = f.start_date === f.end_date && f.part !== 'full' ? Math.min(v, 0.5) : v; s += n; if (Number(d.slice(0, 4)) > y1) s2 += n; d = addDays(d, 1); }
+    return [s, s2];
   }, [f.start_date, f.end_date, f.part, hours, holidays]);
   const late = ex.notice_days && f.start_date < addDays(today(), ex.notice_days);
-  const after = f.leave_type === 'phep_nam' && bal ? Number(bal.available) - days : null;
+  const after = f.leave_type === 'phep_nam' && bal && bal.year === y1 ? Number(bal.available) - (days - days2) : null;
+  const after2 = f.leave_type === 'phep_nam' && y2 > y1 && bal2 && bal2.year === y2 ? Number(bal2.available) - days2 - (bal2.carry_auto ? days - days2 : 0) : null;
+  const thieu = (after !== null && after < 0) || (after2 !== null && after2 < 0);
+  const namNay = Number(today().slice(0, 4)); const thangCong = bal?.to_month ? `tháng ${bal.to_month}/${bal.year}` : '';
   const submit = () => run(async () => {
     if (f.end_date < f.start_date) throw new Error('Ngày kết thúc phải sau ngày bắt đầu');
     const single = f.start_date === f.end_date;
     await db.from('leave_requests').insert({ profile_id: target, leave_type: f.leave_type, start_date: f.start_date, end_date: hours ? f.start_date : f.end_date,
       part: hours ? 'hours' : single ? f.part : 'full', from_time: hours ? f.from_time : null, to_time: hours ? f.to_time : null,
       reason: f.reason || null, backup_id: f.backup_id || null, handover: f.handover || null });
-    setF({ ...f, reason: '', handover: '' }); reload(); rb();
+    setF({ ...f, reason: '', handover: '' }); reload(); rb(); rb2();
   }, f.for_id ? 'Đã tạo đơn hộ (duyệt ngay)' : 'Đã gửi đơn — chờ quản lý duyệt');
   const others = canOnBehalf ? a.people.filter(p => p.status === 'active' && p.id !== a.me.id && (a.has('hcns', 'admin', 'bgd') || p.manager_id === a.me.id)) : [];
   const setDate = (d: string) => setF({ ...f, start_date: d, end_date: d });
@@ -48,11 +54,11 @@ export default function Leave() {
       <div className="mx-auto max-w-6xl space-y-4">
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3">
           <div className="col-span-3 flex items-center gap-4 rounded-2xl bg-gradient-to-br from-ink-900 to-brand-700 px-5 py-4 text-white shadow-soft sm:col-span-1">
-            <div className="text-4xl font-extrabold tabular-nums">{bal ? num(bal.balance, 1) : '…'}</div><div className="text-sm font-semibold leading-tight text-white/80">ngày phép<br />còn lại</div></div>
-          {[['Phép tích lũy đến nay', bal?.accrued, `+${num(bal?.per_month ?? 1, 1)} ngày mỗi tháng · cả năm ${num(bal?.entitled ?? 0, 0)}` + (Number(bal?.carried) ? ' · tồn năm trước ' + num(bal?.carried, 1) : '')], ['Đã dùng', bal?.used, 'Còn lại = tích lũy + tồn − đã dùng'], ['Đang chờ duyệt', bal?.pending, myList.filter(r => r.status === 'cho_duyet').length + ' đơn']].map(([l, v, sub]) =>
+            <div className="text-4xl font-extrabold tabular-nums">{bal ? num(bal.balance, 1) : '…'}</div><div className="text-sm font-semibold leading-tight text-white/80">ngày phép {bal && bal.year !== namNay ? `năm ${bal.year}` : ''}<br />còn lại</div></div>
+          {[[thangCong && (bal.year > namNay || bal.to_month > Number(today().slice(5, 7))) ? 'Phép tích lũy đến ' + thangCong : 'Phép tích lũy đến nay', bal?.accrued, `+${num(bal?.per_month ?? 1, 1)} ngày mỗi tháng · cả năm ${num(bal?.entitled ?? 0, 0)}` + (Number(bal?.carried) ? ' · tồn năm trước ' + num(bal?.carried, 1) : '')], ['Đã dùng', bal?.used, 'Còn lại = tích lũy + tồn − đã dùng' + (Number(bal?.booked) ? ` · đã đặt trước ${num(bal.booked, 1)} ngày cho tháng sau` : '')], ['Đang chờ duyệt', bal?.pending, myList.filter(r => r.status === 'cho_duyet').length + ' đơn']].map(([l, v, sub]) =>
             <div key={l as string} className="rounded-2xl border border-ink-200 bg-white px-3 py-2.5 shadow-soft sm:px-4 sm:py-3"><div className="text-[11px] text-ink-500 sm:text-xs">{l}</div><div className="text-xl sm:text-2xl font-extrabold tabular-nums">{num(v ?? 0, 1)}</div><div className="text-[11px] text-ink-400">{sub}</div></div>)}
         </div>
-        {bal && !bal.configured && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">Chưa nhập sổ phép năm nay — tạm tính {num(bal.entitled, 0)} ngày. HCNS nhập ở <a className="font-semibold underline" href="#/hr/timesheet">Bảng công · Chuyên cần → Sổ phép năm</a>.</p>}
+        {bal && !bal.configured && !bal.carry_auto && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">Chưa nhập sổ phép năm nay — tạm tính {num(bal.entitled, 0)} ngày. HCNS nhập ở <a className="font-semibold underline" href="#/hr/timesheet">Bảng công · Chuyên cần → Sổ phép năm</a>.</p>}
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           <section className="rounded-2xl border border-ink-200 bg-white shadow-soft">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-5 py-3"><b>Tạo đơn</b><span className="text-xs text-ink-400">🔒 Lý do chỉ quản lý duyệt và HCNS thấy</span></div>
@@ -85,14 +91,14 @@ export default function Leave() {
             </div>
             <div className="flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-ink-100 bg-ink-50/60 px-5 py-3">
               <div className="mr-auto"><div className="text-lg font-extrabold">{hours ? `${f.from_time} – ${f.to_time}` : `= ${num(days, 1)} ngày công`}</div>
-                {after !== null && <div className={cx('text-xs', after < 0 ? 'font-semibold text-red-600' : 'text-ink-500')}>Sau đơn này còn {num(after, 1)} ngày phép</div>}</div>
+                {after !== null && <div className={cx('text-xs', thieu ? 'font-semibold text-red-600' : 'text-ink-500')}>Sau đơn này còn {num(after, 1)} ngày phép{y2 > y1 || y1 !== namNay ? ` năm ${y1}` : ''}{after2 !== null ? ` · ${num(after2, 1)} ngày phép năm ${y2} (đơn tính ${num(days - days2, 1)} ngày vào ${y1}, ${num(days2, 1)} ngày vào ${y2})` : ''}</div>}</div>
               <Button variant="primary" className="h-11 px-6 text-base" loading={busy} onClick={submit}>Gửi đơn</Button>
             </div>
-            {(late || hours || ex.work || (after !== null && after < 0)) && <ul className="space-y-1 border-t border-ink-100 px-5 py-3 text-xs">
+            {(late || hours || ex.work || thieu) && <ul className="space-y-1 border-t border-ink-100 px-5 py-3 text-xs">
               {late && <li className="text-amber-700">⚠️ Đơn báo gấp: loại này cần báo trước {ex.notice_days} ngày. Vẫn gửi được nhưng bị tính vào điểm chuyên cần.</li>}
               {hours && !ex.work && <li className="text-ink-600">⏱ Thời gian vắng tính vào quỹ linh hoạt {a.settings.attendance?.flex_minutes ?? 100} phút/tháng. <b>Đi gặp khách / việc công ty</b> thì chọn “Công tác, gặp khách” → Theo giờ (không tính vào quỹ).</li>}
               {ex.work && <li className="text-emerald-700">✓ Loại này vẫn tính đủ công{hours ? ', không tính muộn / về sớm trong khoảng giờ này (đi gặp khách rồi về thẳng: ghi đến 17:30)' : f.part === 'am' || f.part === 'pm' ? ', chỉ che buổi đã chọn — buổi còn lại vẫn tính giờ chấm' : ''}.</li>}
-              {after !== null && after < 0 && <li className="text-red-600">Không đủ phép — chọn "Nghỉ không lương" cho phần thiếu.</li>}
+              {thieu && <li className="text-red-600">Không đủ phép — chọn "Nghỉ không lương" cho phần thiếu.</li>}
             </ul>}
           </section>
           <aside className="rounded-2xl border border-ink-200 bg-white shadow-soft lg:sticky lg:top-16">

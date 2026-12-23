@@ -71,9 +71,13 @@ function Sheet() {
 function Entitlements() {
   const a = useApp(); const y = Number(today().slice(0, 4)); const [year, setYear] = useState(y); const { run, busy } = useAction();
   const { data, reload } = useLoad(() => db.from('leave_entitlements').select('*').eq('year', year), [year]);
+  const { data: bals } = useLoad(() => db.rpc('leave_balances', { p_year: year }), [year, data]);   // Bản 79: phép tồn tự chuyển, hiện mờ khi HCNS chưa nhập
+  const ton = new Map(((bals as any[]) || []).map(r => [r.profile_id, r.carried]));
   const map = new Map(((data as any[]) || []).map(r => [r.profile_id, r]));
   const [edit, setEdit] = useState<Record<string, any>>({});
-  const val = (id: string, k: string) => edit[id]?.[k] ?? map.get(id)?.[k] ?? (k === 'entitled' ? (a.settings.leave?.annual_days ?? 12) : 0);
+  const tuChuyen = year >= 2027;   // cột Tồn năm trước để trống = tự chuyển từ sổ năm trước
+  const val = (id: string, k: string) => { if (k === 'carried' && tuChuyen) return edit[id] && k in edit[id] ? edit[id][k] : map.get(id)?.[k] ?? null;
+    return edit[id]?.[k] ?? map.get(id)?.[k] ?? (k === 'entitled' ? (a.settings.leave?.annual_days ?? 12) : 0); };
   const set = (id: string, k: string, v: any) => setEdit(e => ({ ...e, [id]: { ...(e[id] || {}), [k]: v } }));
   const save = () => run(async () => {
     const rows = Object.entries(edit).map(([id, v]) => ({ profile_id: id, year, entitled: val(id, 'entitled'), carried: val(id, 'carried'), used_before: val(id, 'used_before'), ...v }));
@@ -83,11 +87,11 @@ function Entitlements() {
   return (
     <Card title={`Sổ phép năm ${year}`} actions={<><Select className="w-28" options={[[String(y - 1), String(y - 1)], [String(y), String(y)], [String(y + 1), String(y + 1)]]} value={String(year)} onChange={v => setYear(Number(v))} />
       <Button variant="primary" loading={busy} disabled={!Object.keys(edit).length} onClick={save}>Lưu thay đổi</Button></>} bodyClass="p-0">
-      <p className="px-4 pt-3 text-sm text-ink-600">Hệ thống bắt đầu dùng giữa năm: nhập <b>Được hưởng năm nay</b>, <b>Tồn năm trước</b> (dùng đến 30/06) và <b>Đã dùng trước khi lên hệ thống</b>. Phép còn lại = được hưởng + tồn − đã dùng − đơn đã duyệt trên hệ thống.</p>
+      <p className="px-4 pt-3 text-sm text-ink-600">Hệ thống bắt đầu dùng giữa năm: nhập <b>Được hưởng năm nay</b>, <b>Tồn năm trước</b> (dùng đến 30/06) và <b>Đã dùng trước khi lên hệ thống</b>. Phép còn lại = được hưởng + tồn − đã dùng − đơn đã duyệt trên hệ thống.{tuChuyen && <> Từ năm 2027, <b>Tồn năm trước</b> để trống là ERP tự chuyển số phép còn lại của năm trước (số mờ); chỉ nhập khi muốn sửa khác đi.</>}</p>
       <Table head={['Nhân sự', 'Được hưởng năm nay', 'Tồn năm trước', 'Đã dùng trước khi lên hệ thống', 'Đã nhập']}>
         {a.people.filter(p => p.status === 'active').map(p => <tr key={p.id}><Td className="font-semibold">{p.full_name}<div className="text-xs font-normal text-ink-400">{p.employee_code}</div></Td>
-          {['entitled', 'carried', 'used_before'].map(k => <Td key={k}><NumInput className="w-28" value={val(p.id, k)} onChange={v => set(p.id, k, v ?? 0)} /></Td>)}
-          <Td>{map.has(p.id) ? <Badge color="green">Đã nhập</Badge> : <Badge color="amber">Chưa</Badge>}</Td></tr>)}
+          {['entitled', 'carried', 'used_before'].map(k => <Td key={k}><NumInput className="w-28" value={val(p.id, k)} placeholder={k === 'carried' && tuChuyen ? `tự: ${num(Number(ton.get(p.id)) || 0, 1)}` : undefined} onChange={v => set(p.id, k, v ?? (k === 'carried' && tuChuyen ? null : 0))} /></Td>)}
+          <Td>{map.has(p.id) ? <Badge color="green">Đã nhập</Badge> : tuChuyen ? <Badge color="blue">Tự động</Badge> : <Badge color="amber">Chưa</Badge>}</Td></tr>)}
       </Table>
     </Card>
   );
@@ -107,13 +111,13 @@ function Balances() {
     <Card title={`Phép còn lại năm ${year}`} actions={<>
       <Input className="w-44" placeholder="Tìm tên / mã NV" value={q} onChange={e => setQ(e.target.value)} />
       <Select className="w-44" options={a.units.filter(u => u.kind !== 'cong_ty').map(u => [u.id, u.name])} value={unit} onChange={setUnit} placeholder="Mọi phòng ban" />
-      <Select className="w-28" options={[[String(y - 1), String(y - 1)], [String(y), String(y)]]} value={String(year)} onChange={v => setYear(Number(v))} />
+      <Select className="w-28" options={[[String(y - 1), String(y - 1)], [String(y), String(y)], [String(y + 1), String(y + 1)]]} value={String(year)} onChange={v => setYear(Number(v))} />
       <Button onClick={exp} disabled={!rows.length}>⬇ Xuất Excel</Button></>} bodyClass="p-0">
-      <p className="px-4 pt-3 text-sm text-ink-600"><b>Còn lại</b> = tích lũy đến nay + tồn năm trước (dùng đến 30/06) − đã dùng. <b>Còn xin được</b> = còn lại − đơn đang chờ duyệt. Phép năm cộng dồn mỗi tháng.</p>
+      <p className="px-4 pt-3 text-sm text-ink-600"><b>Còn lại</b> = tích lũy đến nay + tồn năm trước (dùng đến 30/06) − đã dùng. <b>Còn xin được</b> = còn lại − đơn đang chờ duyệt và đơn đã đặt cho các tháng sau. Phép năm cộng dồn mỗi tháng; phép tồn tự chuyển từ sổ năm trước.</p>
       {loading && !data ? <Loading /> : !rows.length ? <Empty>Không có nhân sự</Empty> :
       <Table head={['Nhân sự', 'Phòng ban', 'Được hưởng năm', 'Tồn năm trước', 'Tích lũy đến nay', 'Đã dùng', 'Chờ duyệt', 'Còn lại', 'Còn xin được']}>
         {rows.map(r => <tr key={r.profile_id}>
-          <Td className="font-semibold">{r.full_name}<div className="text-xs font-normal text-ink-400">{r.employee_code}{!r.configured && <> · <span className="text-amber-700">chưa nhập sổ phép</span></>}</div></Td>
+          <Td className="font-semibold">{r.full_name}<div className="text-xs font-normal text-ink-400">{r.employee_code}{!r.configured && year < 2027 && <> · <span className="text-amber-700">chưa nhập sổ phép</span></>}</div></Td>
           <Td className="text-ink-600">{unitName(r.org_unit_id)}</Td>
           <Td className="tabular-nums">{n(r.entitled)}</Td><Td className="tabular-nums">{n(r.carried)}</Td><Td className="tabular-nums">{n(r.accrued)}</Td>
           <Td className="tabular-nums">{n(r.used)}</Td><Td className="tabular-nums">{Number(r.pending) ? <Badge color="amber">{n(r.pending)}</Badge> : '0'}</Td>
