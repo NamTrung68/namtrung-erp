@@ -38,18 +38,18 @@ export const TPL_TONG: any[][] = [
   [2, 'APT102348-22HN', 'DH5818', 'khoile', 'MD2415', 'MD2415-3', 'thuyvuvu', 'HH10016', 'Đồ trang trí cắm hoa (cốt cắm hoa) bằng nhựa, cao 31cm, mới 100%', 760, 'Cái', 0, '', 5820, 6000, '39264000', 760, 0, 0.08, 4423200, 353856, 4777056, ''],
   [3, 'APT102430-1HN', 'DH5814', 'trungdv22', 'MD2411', 'MD2411-1', 'duongtra', 'HH10039', 'Túi xách bỉm sữa (túi mẹ và bé), vải polyester, mới 100%', 110, 'Cái', 0, '', 94232, 97000, '42029290', 110, 0, 0.08, 10365520, 829242, 11194762, ''],
 ];
-/** Bản 51: HĐ tồn = cột HĐ chính thức APT + Mã đơn hàng, Username, Tên sale */
+/** Bản 51: HĐ tồn = cột HĐ chính thức APT + Mã đơn hàng, Tên sale (cột O), Username khách (cột P) — bản 78: đúng thứ tự file kế toán */
 export const TPL_HD_TON: any[][] = [
-  [...TPL_HD[0], 'Mã đơn hàng', 'Username', 'Tên sale'],
-  [...TPL_HD[1], 'MD2638', 'manhhuynh', 'Lê Thị Minh Khơi'],
-  [...TPL_HD[2], 'MD2638', '', 'Lê Thị Minh Khơi'],
+  [...TPL_HD[0], 'Mã đơn hàng', 'Tên sale', 'Username khách'],
+  [...TPL_HD[1], 'MD2638', 'Lê Thị Minh Khơi', 'manhhuynh'],
+  [...TPL_HD[2], 'MD2638', 'Lê Thị Minh Khơi', ''],
 ];
 export const MAU: Record<MauKind, { name: string; file: string; rows: any[][]; sheet: string; note: string; extra?: { sheet: string; rows: any[][] }[] }> = {
   apt: { name: 'Nháp HĐ APT', file: 'Mau_1_Nhap_HD_APT', rows: TPL_APT, sheet: 'Nhap APT', note: 'Cột bắt buộc: STT, MÃ KHAI BÁO, Tên hàng, Lượng, Đơn giá bán' },
   xe: { name: 'File xe hệ thống', file: 'Mau_2_File_xe_he_thong', rows: TPL_XE, sheet: 'Khai bao', note: 'Cột bắt buộc: ID ĐƠN, USERNAME KHÁCH, SALE, MÃ KHAI BÁO, Tên KHAI BÁO, SỐ LƯỢNG, DVT, GIÁ TRÊN TỜ KHAI' },
   hd: { name: 'HĐ chính thức APT', file: 'Mau_3_HD_chinh_thuc_APT', rows: TPL_HD, sheet: 'HD APT', note: 'Cột bắt buộc: Mã hàng (HH…-số HĐ-năm), Tên hàng hoá, Số lượng nhập, Đơn giá nhập, Số hóa đơn' },
   buyers: { name: 'Pháp nhân nhận HĐ', file: 'Mau_4_Phap_nhan_nhan_HD', rows: TPL_BUYERS, sheet: 'Thong tin KH', note: '18 cột như file Xuất Excel (sheet Hướng dẫn). Ô trống = giữ nguyên, "-" = xóa trắng', extra: [{ sheet: 'Huong dan', rows: TPL_BUYERS_GUIDE }] },
-  ton: { name: 'HĐ tồn', file: 'Mau_6_HD_ton', rows: TPL_HD_TON, sheet: 'HD ton', note: 'Cột HĐ chính thức APT + Mã đơn hàng, Username, Tên sale. Không có sale → không nạp; giá xuất = đơn giá nhập × 1,03' },
+  ton: { name: 'HĐ tồn', file: 'Mau_6_HD_ton', rows: TPL_HD_TON, sheet: 'HD ton', note: 'Cột HĐ chính thức APT + Mã đơn hàng, Tên sale (cột O), Username khách (cột P). Không có sale → không nạp; giá xuất = đơn giá nhập × 1,03' },
   tong: { name: 'File tổng xe (APT + xe)', file: 'Mau_0_File_tong_xe', rows: TPL_TONG, sheet: 'File tong', note: 'Bắt buộc: STT, Sale, Mã khai báo, Username khách, Tên hàng, Lượng, Đơn giá bán (APT), Giá xuất khách. Nên có: Mã HS (TKN), Số lượng hệ thống, NOTE' },
   orders: { name: 'Đơn hàng', file: 'Mau_5_Don_hang', rows: TPL_ORDERS, sheet: 'Don hang', note: 'Cột: Mã đơn hàng, Username, Sale, Tên hàng, Số lượng, Đơn giá xuất' },
 };

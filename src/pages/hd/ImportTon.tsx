@@ -37,7 +37,7 @@ export function ImportTon({ onClose, onDone }: { onClose: () => void; onDone: ()
   return <Modal open onClose={() => !busy && onClose()} size="xl" title="Nạp HĐ tồn — HĐ chính thức chưa xuất cho khách"
     footer={<><Button onClick={onClose}>Hủy</Button><Button variant="primary" loading={busy} disabled={!chk?.moi} onClick={save}>Nạp {chk?.moi || 0} dòng</Button></>}>
     <div className="mb-3 rounded-xl border border-ink-200 bg-ink-50 px-3 py-2 text-xs text-ink-700">
-      File: các cột như <b>HĐ chính thức APT</b> (Mã hàng, Tên hàng hoá, ĐVT, Thuế suất, Số lượng nhập, Đơn giá nhập, Số hóa đơn, Ký hiệu, Ngày nhập, Nhà cung cấp) + <b>Mã đơn hàng</b>, <b>Username</b>, <b>Tên sale</b>.
+      File: các cột như <b>HĐ chính thức APT</b> (Mã hàng, Tên hàng hoá, ĐVT, Thuế suất, Số lượng nhập, Đơn giá nhập, Số hóa đơn, Ký hiệu, Ngày nhập, Nhà cung cấp) + <b>Mã đơn hàng</b> (cột N), <b>Tên sale</b> (cột O), <b>Username khách</b> (cột P). ERP đọc theo <b>tên tiêu đề cột</b>.
       <ul className="mt-1 list-disc pl-4">
         <li><b>Giá xuất khách</b> = đơn giá nhập × hệ số bên dưới (làm tròn đồng). Sale vẫn sửa giá được khi lập phiếu.</li>
         <li>Dòng <b>không có sale</b> hoặc tên sale không khớp ai trên ERP → <b>không nạp</b>.</li>
