@@ -71,7 +71,7 @@ select public.out_items_import(('[
  {"ma_hang":"X0-1","src":"xml","stt_hd":1,"ten":"Cốc sứ V60","dvt":"Cái","vat":0.08,"sl_nhap":200,"dg_nhap":505,"so_hd_vao":"6001","ky_hieu":"C26TAA","ngay_vao":"2026-11-20","acc_line_id":"' || (pg_temp.l('A3')).id || '"},
  {"ma_hang":"X0-2","src":"xml","stt_hd":2,"ten":"Đĩa sứ V60","dvt":"Cái","vat":0.08,"sl_nhap":10,"dg_nhap":800,"so_hd_vao":"6001","ky_hieu":"C26TAA","ngay_vao":"2026-11-20"}]')::jsonb);
 reset role;
-select pg_temp.check((select lech and ma_hang = 'MD6002-1-6001' from public.out_items where so_hd_vao = '6001' and stt_hd = 1), 'giá HĐ 505 ≠ nháp 500 → khóa lệch');
+select pg_temp.check((select lech and ma_hang = 'MD6002-1-6001-1' from public.out_items where so_hd_vao = '6001' and stt_hd = 1), 'giá HĐ 505 ≠ nháp 500 → khóa lệch');
 select pg_temp.check((select acc_line_id is null from public.out_items where so_hd_vao = '6001' and stt_hd = 2), 'tên HĐ khác tên nháp → chưa ghép');
 select pg_temp.as_admin(); set role authenticated;
 select public.acc_line_admin_edit((pg_temp.l('A3')).id, '{"gia_nhap":505}', 'APT xuất giá 505 theo HĐ chính thức');
@@ -82,12 +82,12 @@ select pg_temp.check((select round(bien_nt, 4) = round(515 / 505.0 - 1, 4) and t
 select pg_temp.as_admin(); set role authenticated;
 select public.acc_line_admin_edit((pg_temp.l('A4')).id, '{"ten_apt":"Đĩa sứ V60"}', 'Tên APT sửa theo HĐ');
 reset role;
-select pg_temp.check((select acc_line_id = (pg_temp.l('A4')).id and ma_hang = 'MD6002-2-6001' and gia_khach = 824 and not lech from public.out_items where so_hd_vao = '6001' and stt_hd = 2), 'tên khớp → tự ghép + mã hàng theo mã khai báo');
+select pg_temp.check((select acc_line_id = (pg_temp.l('A4')).id and ma_hang = 'MD6002-2-6001-2' and gia_khach = 824 and not lech from public.out_items where so_hd_vao = '6001' and stt_hd = 2), 'tên khớp → tự ghép + mã hàng theo mã khai báo');
 -- sửa mã khai báo → mã hàng ERP đổi theo
 select pg_temp.as_admin(); set role authenticated;
 select public.acc_line_admin_edit((pg_temp.l('A4')).id, '{"ma_dong":"md6002-9"}', 'Sai mã khai báo');
 reset role;
-select pg_temp.check((select ma_hang = 'MD6002-9-6001' and ma_kb = 'MD6002-9' from public.out_items where so_hd_vao = '6001' and stt_hd = 2), 'đổi mã khai báo → đổi mã hàng');
+select pg_temp.check((select ma_hang = 'MD6002-9-6001-2' and ma_kb = 'MD6002-9' from public.out_items where so_hd_vao = '6001' and stt_hd = 2), 'đổi mã khai báo → đổi mã hàng');
 -- sửa giá khách → dòng sổ nhận giá mới
 select pg_temp.as_admin(); set role authenticated;
 select public.acc_line_admin_edit((pg_temp.l('A4')).id, '{"gia_khach":830}', 'Giá khách đúng');

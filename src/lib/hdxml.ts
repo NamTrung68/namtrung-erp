@@ -43,13 +43,18 @@ export function parseHdXml(text: string): XmlHd {
 
 /** Số HĐ dùng trong mã hàng: chỉ chữ số, bỏ số 0 đầu */
 export const soHdKey = (s: string) => String(s || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
-/** Mã hàng ERP của dòng XML: {mã khai báo}-{số HĐ}; chưa có mã khai báo → CHUAKB-{số HĐ}-{STT} (đổi khi ghép tay) */
-export const maHangXml = (kb: string | null | undefined, so: string, stt: number) => {
+/** Mã hàng ERP của dòng XML (bản 77): {mã khai báo}-{số HĐ}-{STT dòng trên HĐ}; chưa có mã khai báo → CHUAKB-{số HĐ}-{STT} (đổi khi ghép tay).
+ *  cu = dòng đã có trong ERP trước bản 77 → giữ mã dạng cũ {mã khai báo}-{số HĐ} */
+export const maHangXml = (kb: string | null | undefined, so: string, stt: number, cu = false) => {
   const k = String(kb || '').trim().toUpperCase(); const s = soHdKey(so) || '0';
-  return k ? `${k}-${s}` : `CHUAKB-${s}-${stt}`;
+  return k ? `${k}-${s}${cu ? '' : `-${stt}`}` : `CHUAKB-${s}-${stt}`;
 };
-/** Gán mã hàng + phần (1 mã khai báo xuất hiện 2 lần trên cùng HĐ → phần 2) */
-export function assignMaHang<T extends { stt_hd: number | null; so_hd_vao: string }>(rows: T[], kbOf: (i: number) => string | null): (T & { ma_hang: string; part: number })[] {
+/** Khóa 1 dòng HĐ đầu vào: số HĐ + 6 ký tự cuối ký hiệu + STT (khớp cách server nhận lại dòng khi nạp lại file) */
+export const dongHdKey = (so: string, kyHieu: string | null | undefined, stt: number | null) => `${soHdKey(so)}|${String(kyHieu || '').slice(-6)}|${stt ?? ''}`;
+/** Mã đang lưu là dạng cũ (không có STT)? Mã tạm CHUAKB không tính */
+export const laMaCu = (ma: string, so: string, stt: number | null) => !/^CHUAKB-/.test(ma) && !ma.endsWith(`-${soHdKey(so) || '0'}-${stt}`);
+/** Gán mã hàng + phần (chỉ mã dạng cũ mới có thể trùng: 1 mã khai báo xuất hiện 2 lần trên cùng HĐ → phần 2) */
+export function assignMaHang<T extends { stt_hd: number | null; so_hd_vao: string }>(rows: T[], kbOf: (i: number) => string | null, cuOf: (i: number) => boolean = () => false): (T & { ma_hang: string; part: number })[] {
   const seen = new Map<string, number>();
-  return rows.map((r, i) => { const ma = maHangXml(kbOf(i), r.so_hd_vao, r.stt_hd || i + 1); const part = (seen.get(ma) || 0) + 1; seen.set(ma, part); return { ...r, ma_hang: ma, part }; });
+  return rows.map((r, i) => { const ma = maHangXml(kbOf(i), r.so_hd_vao, r.stt_hd || i + 1, cuOf(i)); const part = (seen.get(ma) || 0) + 1; seen.set(ma, part); return { ...r, ma_hang: ma, part }; });
 }

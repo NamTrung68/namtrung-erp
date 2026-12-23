@@ -570,3 +570,13 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - **Server kiểm lại:** chỉ Kế toán / BGĐ / Admin (`app.is_acc`); chỉ loại dòng **chưa ghép nháp** (`acc_line_id` trống) và **chưa vào phiếu xuất HĐ nào**; lỗi 1 dòng → cả lô không loại. Khôi phục bị chặn nếu mã hàng đã có lại trong ERP. Lịch sử sự kiện của dòng (`out_events`) được giữ và gắn lại khi khôi phục; ghi sự kiện `loai` / `khoi_phuc`.
 - Hàm mới `out_items_loai_bo(p_ids uuid[], p_ly_do text)`, `out_items_khoi_phuc(p_ids uuid[])`, `app.out_item_da_loai(jsonb)`; sửa `out_items_import` (trả thêm `loai`), `out_items_import_ton`. Bảng `out_items_loai` — RLS chỉ Kế toán / BGĐ / Admin đọc, ghi chỉ qua hàm.
 - **Migration** `0077_v76.sql`. **Test:** `supabase/tests/99zr_v76.sql`; e2e tay `tests/e2e/v76.cjs`.
+
+## Bản 77 — Mã hàng tự sinh có thêm STT dòng trên HĐ (23/12/2026)
+
+- HĐ chính thức APT nạp bằng **file XML từ bản này**: mã hàng = `{mã khai báo}-{số HĐ}-{STT}`, VD `MD3354-1-153-2` = mã khai báo `MD3354-1`, HĐ `153`, dòng `2`. STT lấy từ thẻ `<STT>` trong XML = cột STT trên hóa đơn APT. Mã này đi tiếp vào Danh mục VTHH (AMIS), Excel MISA, API MISA.
+- 1 mã khai báo nằm ở 2 dòng của cùng HĐ → 2 mã riêng (trước: trùng mã, phân biệt bằng "phần 2").
+- **Dòng đã có trong ERP trước bản này giữ nguyên mã cũ** `{mã khai báo}-{số HĐ}` (đã dùng trên AMIS / MISA) — kể cả khi nạp lại file, ghép tay, sửa mã khai báo. Cột `out_items.ma_stt` đánh dấu dòng dùng mã mới; server quyết định dạng mã, không phụ thuộc bản web đang mở.
+- Dòng chưa ghép được nháp vẫn là mã tạm `CHUAKB-{số HĐ}-{STT}`, ghép xong đổi thành `{mã khai báo}-{số HĐ}-{STT}`. Mã `HH…` nạp từ sổ Excel không đổi.
+- **HĐ tồn nạp tay** (mã dạng cũ, không STT): nạp XML của HĐ đó nhận lại đúng dòng, giữ mã kế toán đã nhập (trước: dòng chưa ghép nháp bị đổi thành `CHUAKB-…`); nạp HĐ tồn gặp dòng XML đã có mã mới → báo "đã có", không tạo trùng.
+- Sửa `app.out_item_automa`, `out_items_import`, `out_items_import_ton`, `out_items_khoi_phuc`; hàm mới `app.out_ma_stt`, `app.out_ma_cu`.
+- **Migration** `0078_v77.sql` (tự sao lưu). **Test:** `supabase/tests/99zs_v77.sql`, `tests/hd35.test.ts`.

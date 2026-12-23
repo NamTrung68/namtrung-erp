@@ -20,21 +20,21 @@ from (values
   ('00000000-0000-0000-0035-0000000000a3', 'X3', 'M3434-1', 'MD3434', 3, 'Giá đỡ điện thoại V35', 20, 10000, 10300)
 ) v(id, k, kb, md, stt, ten, sl, gia, gk);
 
--- A. Nạp XML (màn hình đã ghép tên + SL): mã hàng ERP = {mã khai báo}-{số HĐ}; dòng không ghép được → CHUAKB-{số HĐ}-{STT}
+-- A. Nạp XML (màn hình đã ghép tên + SL): mã hàng ERP = {mã khai báo}-{số HĐ}-{STT} (bản 77); dòng không ghép được → CHUAKB-{số HĐ}-{STT}
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select public.out_items_import('[
  {"src":"xml","ma_hang":"M3433-2-2080","ten":"Móc khóa hình quả bóng thể thao V35","dvt":"Cái","vat":0.08,"sl_nhap":400,"dg_nhap":1942,"so_hd_vao":"2080","ky_hieu":"1C26TAP","ngay_vao":"2026-11-05","stt_hd":1,"acc_line_id":"00000000-0000-0000-0035-0000000000a1"},
  {"src":"xml","ma_hang":"M3433-5-2080","ten":"Bình nước inox V35","dvt":"Chiếc","vat":0.08,"sl_nhap":10,"dg_nhap":50000,"so_hd_vao":"2080","ky_hieu":"1C26TAP","ngay_vao":"2026-11-05","stt_hd":2,"acc_line_id":"00000000-0000-0000-0035-0000000000a2"},
  {"src":"xml","ma_hang":"CHUAKB-2080-3","ten":"Giá đỡ ĐT (APT sửa tên)","dvt":"Cái","vat":0.08,"sl_nhap":20,"dg_nhap":10000,"so_hd_vao":"2080","ky_hieu":"1C26TAP","ngay_vao":"2026-11-05","stt_hd":3}]');
 reset role;
-select pg_temp.check((select string_agg(ma_hang, ',' order by stt_hd) from public.out_items where so_hd_vao = '2080' and ky_hieu = '1C26TAP') = 'M3433-2-2080,M3433-5-2080,CHUAKB-2080-3', 'mã hàng tự sinh');
+select pg_temp.check((select string_agg(ma_hang, ',' order by stt_hd) from public.out_items where so_hd_vao = '2080' and ky_hieu = '1C26TAP') = 'M3433-2-2080-1,M3433-5-2080-2,CHUAKB-2080-3', 'mã hàng tự sinh');
 select pg_temp.check((select bool_and(ma_auto) from public.out_items where so_hd_vao = '2080' and ky_hieu = '1C26TAP'), 'đánh dấu mã tự sinh');
-select pg_temp.check((select ma_kb = 'M3433-2' and md = 'MD3433' and gia_khach = 2000 and customer_id = '00000000-0000-0000-0035-0000000000c1' from public.out_items where ma_hang = 'M3433-2-2080'), 'nhận mã KB, đơn, giá, khách');
+select pg_temp.check((select ma_kb = 'M3433-2' and md = 'MD3433' and gia_khach = 2000 and customer_id = '00000000-0000-0000-0035-0000000000c1' from public.out_items where ma_hang = 'M3433-2-2080-1'), 'nhận mã KB, đơn, giá, khách');
 -- Ghép tay dòng chưa có nháp → đổi sang mã chuẩn
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select public.out_item_relink((select id from public.out_items where ma_hang = 'CHUAKB-2080-3'), '00000000-0000-0000-0035-0000000000a3');
 reset role;
-select pg_temp.check((select count(*) = 1 from public.out_items where ma_hang = 'M3434-1-2080' and stt_hd = 3), 'ghép tay xong đổi mã hàng = M3434-1-2080');
+select pg_temp.check((select count(*) = 1 from public.out_items where ma_hang = 'M3434-1-2080-3' and stt_hd = 3), 'ghép tay xong đổi mã hàng = M3434-1-2080-3');
 -- Nạp lại cùng file (màn hình lần này chưa ghép dòng 3 → gửi mã tạm) → không tạo trùng, giữ mã đã chuẩn
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select public.out_items_import('[
@@ -42,7 +42,7 @@ select public.out_items_import('[
  {"src":"xml","ma_hang":"CHUAKB-2080-3","ten":"Giá đỡ ĐT (APT sửa tên)","dvt":"Cái","vat":0.08,"sl_nhap":20,"dg_nhap":10000,"so_hd_vao":"2080","ky_hieu":"1C26TAP","ngay_vao":"2026-11-05","stt_hd":3}]');
 reset role;
 select pg_temp.check((select count(*) = 3 from public.out_items where so_hd_vao = '2080' and ky_hieu = '1C26TAP'), 'nạp lại không tạo dòng mới');
-select pg_temp.check((select count(*) = 1 from public.out_items where ma_hang = 'M3434-1-2080'), 'dòng đã ghép tay giữ mã chuẩn');
+select pg_temp.check((select count(*) = 1 from public.out_items where ma_hang = 'M3434-1-2080-3'), 'dòng đã ghép tay giữ mã chuẩn');
 -- Excel cũ vẫn chạy như trước (không ma_auto)
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select public.out_items_import('[{"ma_hang":"HH00001-9999-2026","ten":"Hàng sổ Excel V35","dvt":"Cái","vat":0.08,"sl_nhap":1,"dg_nhap":1000,"so_hd_vao":"9999","ky_hieu":"C26TYT","ngay_vao":"2026-11-05"}]');
@@ -77,7 +77,7 @@ select pg_temp.check((select dia_chi_giao = 'Kho Hậu Lộc' and dai_dien = 'Ô
 -- B + C. Sale lập phiếu → lưu kết quả tra MST → kế toán ký → dữ liệu bộ chứng từ (ngày = ngày HĐ ký, pháp nhân theo MST)
 select pg_temp.as_user('a@nt.vn'); set role authenticated;
 select public.out_invoice_save(null, jsonb_build_object('customer_id', '00000000-0000-0000-0035-0000000000c1', 'buyer_name', 'HỘ KINH DOANH JIN VPP V35', 'tax_code', '038098020305', 'address', 'Thanh Hóa', 'payment', 'TM/CK', 'submit', true),
-  jsonb_build_array(jsonb_build_object('item_id', (select id from public.out_items where ma_hang = 'M3433-2-2080'), 'sl', 400, 'don_gia', 2000, 'vat', 0.08)));
+  jsonb_build_array(jsonb_build_object('item_id', (select id from public.out_items where ma_hang = 'M3433-2-2080-1'), 'sl', 400, 'don_gia', 2000, 'vat', 0.08)));
 select public.out_invoice_mst((select id from public.out_invoices where buyer_name = 'HỘ KINH DOANH JIN VPP V35' order by created_at desc limit 1), '{"mst":"038098020305","found":true,"provider":"vietqr","warnings":[]}');
 reset role;
 select pg_temp.check((select mst_check->>'provider' = 'vietqr' and mst_check ? 'by' from public.out_invoices where buyer_name = 'HỘ KINH DOANH JIN VPP V35'), 'lưu kết quả tra MST');

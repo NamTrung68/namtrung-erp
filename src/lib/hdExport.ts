@@ -69,7 +69,7 @@ export async function exportHdChinhThuc(hds: string[] | null, personName: (id: s
 }
 
 /** Bản 56: danh mục vật tư hàng hóa nhập AMIS theo HĐ vào đã nạp (mẫu Mau_danh_muc_vat_tu_hang_hoa).
- *  Mã = mã hàng hệ thống tự sinh khi nạp XML (VD MD2767-2-2270) — mỗi mã 1 dòng; "% thuế suất KHAC" và "Đơn giá bán" để trống */
+ *  Mã = mã hàng hệ thống tự sinh khi nạp XML (VD MD3354-1-153-2; HĐ nạp trước bản 77: MD2767-2-2270) — mỗi mã 1 dòng; "% thuế suất KHAC" và "Đơn giá bán" để trống */
 export async function exportVthhHd(hds: string[] | null): Promise<number> {
   const items = await fetchAll<any>(() => { let q = db.from('out_items').select('ma_hang,part,ten,dvt,vat,so_hd_vao,stt_hd,stt_so').order('so_hd_vao').order('stt_hd').order('stt_so'); if (hds && hds.length) q = q.in('so_hd_vao', hds); return q; }, 100000);
   const seen = new Set<string>();

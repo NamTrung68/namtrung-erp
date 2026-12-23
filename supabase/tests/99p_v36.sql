@@ -52,7 +52,7 @@ reset role;
 -- C. Vết hồ sơ chứng từ
 select pg_temp.as_user('a@nt.vn'); set role authenticated;
 select public.out_invoice_save(null, jsonb_build_object('customer_id', '00000000-0000-0000-0036-0000000000c1', 'buyer_name', 'CÔNG TY CP V36', 'tax_code', '0101248141', 'address', 'Hà Nội', 'payment', 'CK', 'submit', true),
-  jsonb_build_array(jsonb_build_object('item_id', (select id from public.out_items where ma_hang = 'M3433-5-2080'), 'sl', 1, 'don_gia', 52000, 'vat', 0.08)));
+  jsonb_build_array(jsonb_build_object('item_id', (select id from public.out_items where ma_hang = 'M3433-5-2080-2'), 'sl', 1, 'don_gia', 52000, 'vat', 0.08)));
 reset role;
 update public.out_invoices set status = 'da_ky', so_hd = '3001', ngay_hd = '2026-11-08' where buyer_name = 'CÔNG TY CP V36';
 select id as inv36 from public.out_invoices where buyer_name = 'CÔNG TY CP V36' \gset
