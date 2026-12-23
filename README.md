@@ -580,3 +580,9 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - **HĐ tồn nạp tay** (mã dạng cũ, không STT): nạp XML của HĐ đó nhận lại đúng dòng, giữ mã kế toán đã nhập (trước: dòng chưa ghép nháp bị đổi thành `CHUAKB-…`); nạp HĐ tồn gặp dòng XML đã có mã mới → báo "đã có", không tạo trùng.
 - Sửa `app.out_item_automa`, `out_items_import`, `out_items_import_ton`, `out_items_khoi_phuc`; hàm mới `app.out_ma_stt`, `app.out_ma_cu`.
 - **Migration** `0078_v77.sql` (tự sao lưu). **Test:** `supabase/tests/99zs_v77.sql`, `tests/hd35.test.ts`.
+
+## Bản 78 — File mẫu HĐ tồn: cột O = Tên sale, cột P = Username khách (23/12/2026)
+
+- **Mau_6_HD_ton**: đổi thứ tự 2 cột cuối cho khớp file kế toán đang dùng — trước: O = Username, P = Tên sale; nay: **O = Tên sale, P = Username khách**. Hướng dẫn trong cửa sổ Nạp HĐ tồn ghi rõ vị trí cột.
+- ERP vẫn đọc theo **tên tiêu đề cột** nên file theo mẫu cũ (tiêu đề `Username` / `Tên sale`) nạp bình thường.
+- Chỉ đổi giao diện + file mẫu, không có migration. **Test:** `tests/hdton.test.ts`.
