@@ -12,7 +12,7 @@ import { driveReady, saveToDrive } from '../../lib/drive';
 import { downloadMau } from '../../lib/mau';
 import { Money } from '../acc/common';
 import { kbMd, khLaDon } from '../../lib/doisoat';
-import { assignMaHang, parseHdXml, soHdKey, type XmlHd } from '../../lib/hdxml';
+import { assignMaHang, parseHdXml, soHdKey, type XmlHd, dongHdKey, laMaCu } from '../../lib/hdxml';
 
 /** Bản 32: đơn của dòng nháp (ID đơn trống thì theo mã khai báo) · username thiếu / trùng số đơn = cần điền */
 const mdOf = (l: any) => (l ? l.md || kbMd(String(l.ma_dong || l.ma_kb_apt || '').toUpperCase()) || '' : '');
@@ -23,7 +23,7 @@ const LSEL = 'id,truck_id,apt_stt,ma_dong,ma_kb_apt,md,ma_kh,sale_id,sale_name,t
 export function ImportHd({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const a = useApp(); const { busy, run } = useAction(); const lamTron = Number(a.settings.accounting?.gia_de_xuat_lam_tron ?? 100);
   const [file, setFile] = useState<File | null>(null); const [xrows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState('');
-  // Bản 35: nạp XML gốc (mặc định) — mỗi file 1 HĐ, số HĐ anh điền (tự gợi ý theo XML), mã hàng = {mã khai báo}-{số HĐ}
+  // Bản 35: nạp XML gốc (mặc định) — mỗi file 1 HĐ, số HĐ anh điền (tự gợi ý theo XML), mã hàng = {mã khai báo}-{số HĐ}-{STT} (bản 77)
   const [mode, setMode] = useState<'xml' | 'excel'>(() => (localStorage.getItem('nt_imphd_mode') === 'excel' ? 'excel' : 'xml'));
   const [xf, setXf] = useState<{ file: File; hd: XmlHd; so: string }[]>([]);
   const setMode2 = (m: 'xml' | 'excel') => { setMode(m); setErr(''); try { localStorage.setItem('nt_imphd_mode', m); } catch { /* */ } };
@@ -33,10 +33,12 @@ export function ImportHd({ onClose, onDone }: { onClose: () => void; onDone: () 
   const { data: trucks } = useLoad(() => db.from<any[]>('acc_trucks').select('id,name,truck_date,is_test,stats').order('created_at', { asc: false }).limit(20), []);
   // dòng nháp của các xe gần đây + dòng nháp đã thuộc mã hàng khác
   const { data: src } = useLoad(async () => {
-    const ids = (trucks || []).map(t => t.id); if (!ids.length) return { lines: [] as any[], owner: new Map<string, string>(), ownerSo: new Map<string, string>() };
+    const ids = (trucks || []).map(t => t.id); if (!ids.length) return { lines: [] as any[], owner: new Map<string, string>(), ownerSo: new Map<string, string>(), maCu: new Set<string>() };
     const lines = await fetchAll<any>(() => db.from('acc_lines').select(LSEL).in('truck_id', ids).gt('apt_stt', 0).order('id'));
-    const linked = (await fetchAll<any>(() => db.from('out_items').select('ma_hang,acc_line_id,so_hd_vao,ma_auto').order('id'))).filter(x => x.acc_line_id);
-    return { lines, owner: new Map<string, string>(linked.map(x => [x.acc_line_id, x.ma_hang])), ownerSo: new Map<string, string>(linked.filter(x => x.ma_auto).map(x => [x.acc_line_id, soHdKey(x.so_hd_vao)])) };
+    const items = await fetchAll<any>(() => db.from('out_items').select('ma_hang,acc_line_id,so_hd_vao,ky_hieu,stt_hd,ma_auto').order('id')); const linked = items.filter(x => x.acc_line_id);
+    // bản 77: dòng đã nạp XML trước đây giữ mã cũ (không có STT) → màn hình hiện đúng mã server giữ
+    const maCu = new Set<string>(items.filter(x => x.ma_auto && laMaCu(x.ma_hang, x.so_hd_vao, x.stt_hd)).map(x => dongHdKey(x.so_hd_vao, x.ky_hieu, x.stt_hd)));
+    return { lines, owner: new Map<string, string>(linked.map(x => [x.acc_line_id, x.ma_hang])), ownerSo: new Map<string, string>(linked.filter(x => x.ma_auto).map(x => [x.acc_line_id, soHdKey(x.so_hd_vao)])), maCu };
   }, [(trucks || []).length]);
   const read = async (fl: File) => {
     setErr(''); setRows(null); setFile(fl); setKhFill({});
@@ -70,8 +72,9 @@ export function ImportHd({ onClose, onDone }: { onClose: () => void; onDone: () 
     const res = matchHd(base, ls, taken, lamTron, chon);
     return { res, ls, used: new Set<string>([...taken, ...res.filter(m => m.line).map(m => m.line.id)]) };
   }, [base, tId, src, lamTron, mode, chon]);
-  // XML: mã hàng ERP = {mã khai báo của dòng nháp}-{số HĐ}
-  const rows: any[] | null = useMemo(() => (!base ? null : mode === 'xml' ? assignMaHang(base, i => { const l = res.find(m => m.i === i)?.line; return l ? l.ma_dong || l.ma_kb_apt || null : null; }) : base), [base, res, mode]);
+  // XML: mã hàng ERP = {mã khai báo của dòng nháp}-{số HĐ}-{STT dòng trên HĐ}
+  const rows: any[] | null = useMemo(() => (!base ? null : mode === 'xml' ? assignMaHang(base, i => { const l = res.find(m => m.i === i)?.line; return l ? l.ma_dong || l.ma_kb_apt || null : null; },
+    i => !!src?.maCu.has(dongHdKey(base[i].so_hd_vao, base[i].ky_hieu, base[i].stt_hd))) : base), [base, res, mode, src]);
   const n = (p: (m: HdMatch) => boolean) => res.filter(p).length;
   const S = { khop: n(m => !!m.line && !m.lech && m.kind === 'khop'), gan: n(m => (m.kind === 'gan' || m.kind === 'tay') && !m.lech), lech: n(m => !!m.lech), chua: n(m => !m.line), nosale: n(m => !!m.line && !m.line.sale_id), nogia: n(m => !!m.line && !Number(m.line.gia_khach)), nokh: n(m => khBad(m.line)) };
   const khCon = Array.from(new Set(res.filter(m => khBad(m.line) && mdOf(m.line) && !(khFill[mdOf(m.line)] || '').trim()).map(m => mdOf(m.line)))).length;
@@ -100,7 +103,7 @@ export function ImportHd({ onClose, onDone }: { onClose: () => void; onDone: () 
     <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
       {([['xml', '📄 File XML gốc (tự sinh mã hàng)'], ['excel', '📊 File Excel sổ kế toán (có sẵn mã hàng)']] as const).map(([k, l]) =>
         <button key={k} onClick={() => setMode2(k)} className={cx('rounded-full border px-3 py-1 font-semibold', mode === k ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-200 bg-white text-ink-700')}>{l}</button>)}
-      {mode === 'xml' && <span className="text-ink-500">Mã hàng ERP = <b>{'{mã khai báo}-{số HĐ}'}</b>, VD <b>M3433-2-2080</b>. Dòng chưa ghép được nháp → mã tạm CHUAKB-…, ghép tay xong tự đổi.</span>}</div>
+      {mode === 'xml' && <span className="text-ink-500">Mã hàng ERP = <b>{'{mã khai báo}-{số HĐ}-{STT trên HĐ}'}</b>, VD <b>MD3354-1-153-2</b>. HĐ đã nạp trước đây giữ mã cũ. Dòng chưa ghép được nháp → mã tạm CHUAKB-…, ghép tay xong tự đổi.</span>}</div>
     {mode === 'xml' ? <div className="grid gap-3 sm:grid-cols-2">
       <Field label="1. File XML HĐ chính thức APT * (chọn được nhiều file, mỗi file 1 HĐ)" hint="File .xml gốc tải từ email / cổng HĐĐT của APT">
         <label className={cx('flex cursor-pointer items-center gap-2 rounded-xl border border-dashed px-3 py-2 text-sm', xf.length ? 'border-emerald-400 bg-emerald-50 text-emerald-800' : 'border-ink-300 hover:border-brand-400')}>

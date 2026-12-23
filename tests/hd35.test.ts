@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { assignMaHang, maHangXml, parseHdXml, soHdKey, xmlVat } from '../src/lib/hdxml';
+import { assignMaHang, dongHdKey, laMaCu, maHangXml, parseHdXml, soHdKey, xmlVat } from '../src/lib/hdxml';
 import { localWarnings, mstChecksum, nameDiff } from '../src/lib/mst';
 import { docRows, docVars, docsOf, fillXml, ngayHdnt, repeatRow, soHdmb, type DocInv } from '../src/lib/hdDocs';
 import { unzip } from '../src/lib/xlsx';
@@ -28,13 +28,18 @@ test('đọc XML HĐ điện tử', () => {
   assert.equal(xmlVat('5%'), 0.05); assert.equal(xmlVat('KKKNT'), null); assert.equal(xmlVat('0%'), 0);
 });
 
-test('mã hàng ERP = {mã khai báo}-{số HĐ}', () => {
-  assert.equal(maHangXml('m3433-2', '02080', 1), 'M3433-2-2080');
+test('mã hàng ERP = {mã khai báo}-{số HĐ}-{STT} (bản 77)', () => {
+  assert.equal(maHangXml('md3354-1', '00000153', 2), 'MD3354-1-153-2');
   assert.equal(maHangXml(null, '2080', 7), 'CHUAKB-2080-7');
   assert.equal(soHdKey('00002080'), '2080'); assert.equal(soHdKey('HD 2080'), '2080');
   const rows = [{ stt_hd: 1, so_hd_vao: '2080' }, { stt_hd: 2, so_hd_vao: '2080' }, { stt_hd: 4, so_hd_vao: '2080' }];
   const out = assignMaHang(rows, i => (i === 2 ? null : 'M3433-2'));
-  assert.deepEqual(out.map(r => [r.ma_hang, r.part]), [['M3433-2-2080', 1], ['M3433-2-2080', 2], ['CHUAKB-2080-4', 1]]);
+  assert.deepEqual(out.map(r => [r.ma_hang, r.part]), [['M3433-2-2080-1', 1], ['M3433-2-2080-2', 1], ['CHUAKB-2080-4', 1]]);
+  // dòng nạp trước bản 77 → giữ mã cũ, trùng mã khai báo thì đánh phần
+  const cu = assignMaHang(rows, i => (i === 2 ? null : 'M3433-2'), () => true);
+  assert.deepEqual(cu.map(r => [r.ma_hang, r.part]), [['M3433-2-2080', 1], ['M3433-2-2080', 2], ['CHUAKB-2080-4', 1]]);
+  assert.equal(laMaCu('MD3354-1-153', '153', 63), true); assert.equal(laMaCu('MD3354-1-153-63', '00153', 63), false); assert.equal(laMaCu('CHUAKB-153-2', '153', 2), false);
+  assert.equal(dongHdKey('00000153', '1C26TAT', 63), dongHdKey('153', 'C26TAT', 63)); assert.notEqual(dongHdKey('153', '1C26TAT', 63), dongHdKey('153', '1C26TYT', 63));
 });
 
 test('kiểm tra MST', () => {

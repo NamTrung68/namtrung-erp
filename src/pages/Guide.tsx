@@ -122,7 +122,7 @@ Mỗi xe hàng nhập qua APT đi qua **3 chu kỳ**. Hệ thống NamtrungLog (
 | Giá APT | Đơn giá trên HĐ APT (giá nhập của Nam Trung) |
 | Giá khách | Đơn giá Nam Trung xuất cho khách |
 | Biên NT | \`giá khách ÷ giá APT − 1\`. Mục tiêu khoảng 3% |
-| Mã hàng HĐ ký | Dạng \`HH00013-2080-2026\` (2080 = số HĐ APT) — mã kế toán dùng trên MISA |
+| Mã hàng HĐ ký | HĐ nạp bằng file XML: \`{mã khai báo}-{số HĐ}-{STT trên HĐ}\`, VD \`MD3354-1-153-2\` = mã khai báo MD3354-1, HĐ 153, dòng 2 (HĐ nạp trước 23/12/2026 không có STT). HĐ nạp từ sổ Excel: dạng \`HH00013-2080-2026\` (2080 = số HĐ APT) |
 | Pháp nhân | Thông tin xuất HĐ của khách (tên, MST hoặc CCCD, địa chỉ, email). Một khách có thể có nhiều pháp nhân |
 | Dòng khóa / lệch | Dòng HĐ APT lệch nháp (SL, đơn giá, thuế suất) — bị khóa, sale chưa xuất được tới khi kế toán xử lý |
 | Dòng chưa có chủ | Hàng đã lên xe nhưng không tìm thấy đơn / sale trên hệ thống |

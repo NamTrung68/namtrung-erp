@@ -211,7 +211,7 @@ import { assignMaHang } from '../src/lib/hdxml';
   test('bản 64: tên xuất HĐ = tên HĐ chính thức, mã hàng theo mã khai báo của dòng nháp', () => {
     const m = matchHd(rows, nhap());
     const out = assignMaHang(rows, i => m[i].line?.ma_dong || null);
-    assert.equal(out[0].ma_hang, 'MD3001-1-29'); assert.equal(out[1].ma_hang, 'MD3002-4-29');
+    assert.equal(out[0].ma_hang, 'MD3001-1-29-' + rows[0].stt_hd); assert.equal(out[1].ma_hang, 'MD3002-4-29-' + rows[1].stt_hd);
     assert.equal(out[0].ten, TL_HD); assert.equal(out[1].ten, DD_HD);
     assert.ok(!out.some(r => /NSX|NXS/.test(r.ten)), 'không được lấy tên nháp (có NSX) để xuất HĐ');
   });

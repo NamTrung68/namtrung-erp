@@ -68,5 +68,5 @@ select pg_temp.check((select (public.acc_truck_append('00000000-0000-0000-0061-0
 select public.out_items_import(('[{"ma_hang":"X1-1","src":"xml","stt_hd":1,"ten":"Quạt V61","dvt":"Cái","vat":0.08,"sl_nhap":20,"dg_nhap":3000,"so_hd_vao":"6101","ky_hieu":"C26TBB","ngay_vao":"2026-11-26","acc_line_id":"'
   || (select id from public.acc_lines where truck_id = '00000000-0000-0000-0061-000000000001' and line_key = 'A7') || '"}]')::jsonb);
 reset role;
-select pg_temp.check((select ma_hang = 'MD6103-1-6101' and gia_khach = 3090 and not lech and sale_id = (select id from public.profiles where email='a@nt.vn') from public.out_items where so_hd_vao = '6101'), 'HĐ ký ghép dòng bù: mã hàng, giá khách, sale');
+select pg_temp.check((select ma_hang = 'MD6103-1-6101-1' and gia_khach = 3090 and not lech and sale_id = (select id from public.profiles where email='a@nt.vn') from public.out_items where so_hd_vao = '6101'), 'HĐ ký ghép dòng bù: mã hàng, giá khách, sale');
 select 'v61 OK';
