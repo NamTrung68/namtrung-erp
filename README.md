@@ -586,3 +586,13 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - **Mau_6_HD_ton**: đổi thứ tự 2 cột cuối cho khớp file kế toán đang dùng — trước: O = Username, P = Tên sale; nay: **O = Tên sale, P = Username khách**. Hướng dẫn trong cửa sổ Nạp HĐ tồn ghi rõ vị trí cột.
 - ERP vẫn đọc theo **tên tiêu đề cột** nên file theo mẫu cũ (tiêu đề `Username` / `Tên sale`) nạp bình thường.
 - Chỉ đổi giao diện + file mẫu, không có migration. **Test:** `tests/hdton.test.ts`.
+
+## Bản 79 — Phép năm khi xin nghỉ sang năm sau (23/12/2026)
+
+- **Lỗi:** tháng 12/2026 xin nghỉ 04/01/2027 bị báo "Phép năm còn 0.00 ngày" dù màn hình hiện còn 1,5. Đơn được kiểm theo sổ phép 2027, mà 2027 chưa cộng tháng nào và chưa ai nhập phép tồn; màn hình lại hiện số của 2026.
+- **Phép tồn tự chuyển** (từ 2027): phép còn lại của năm trước tự sang năm sau, dùng cho ngày nghỉ đến **30/06**. Sổ phép năm → cột **Tồn năm trước** để trống = tự chuyển (hiện số mờ); HCNS nhập số (kể cả 0) thì lấy số nhập. Phép tồn tính trực tiếp từ sổ năm trước nên nghỉ thêm trong tháng 12 thì tự giảm. Nhân sự chưa có sổ phép 2026 thì không tự chuyển.
+- **Xin trước được tính cả phép cộng đến tháng nghỉ.** VD còn 1,5 ngày của 2026, xin nghỉ 04/01/2027 → 1,5 + 1 = 2,5 ngày.
+- **Không xin quá phép:** "Còn xin được" trừ cả đơn đã đặt cho các tháng sau; phép tồn đã đặt cho đơn đầu năm sau thì không dùng lại trong năm cũ. Đơn đã duyệt cho tháng sau không cộng vào "Đã dùng" mà ghi riêng "đã đặt trước". Xin trước tối đa đến hết năm sau.
+- Trang Xin nghỉ hiện số phép theo **năm của ngày nghỉ** đang chọn. Tab Phép còn lại xem được năm sau.
+- **Đơn vắt qua 2 năm** (VD 30/12 – 05/01): ngày nào trừ vào phép của năm đó; trước đây trừ hết vào năm cũ.
+- Hàm `leave_balance(p_profile, p_year, p_start, p_end)`, `app.leave_check`, `app.leave_carry`, `app.leave_uses`, `app.leave_accrued`. Nâng cấp: `supabase/migrations/0079_v79.sql`. Kiểm thử: `supabase/tests/99zt_v79.sql`.
