@@ -61,14 +61,14 @@ function InvRows({ rows, loading, onOpen, empty, action, sale = false, sel, onSe
   if (loading && !rows.length) return <Loading />;
   if (!rows.length) return empty ? <div className="px-4 py-6 text-center text-sm text-ink-400">{empty}</div> : null;
   return <><div className="divide-y divide-ink-100">{pg.slice(rows).map(v => { const [who, what] = nextStep(v); const tong = Number(v.tien_hang || 0) + Number(v.tien_thue || 0);
-    return <div key={v.id} className={cx('flex cursor-pointer flex-wrap items-center gap-x-5 gap-y-1.5 px-4 py-3 hover:bg-ink-50', sel?.[v.id] && 'bg-brand-50/60')} onClick={() => onOpen(v.id)}>
+    return <div key={v.id} className={cx('flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 sm:gap-x-5 sm:gap-y-1.5 sm:px-4 hover:bg-ink-50', sel?.[v.id] && 'bg-brand-50/60')} onClick={() => onOpen(v.id)}>
       {onSel && <input type="checkbox" className="h-5 w-5" checked={!!sel?.[v.id]} onClick={e => e.stopPropagation()} onChange={e => onSel(v.id, e.target.checked)} />}
-      <div className="w-28 shrink-0"><div className="text-[15px] font-bold text-ink-900">{v.code}{v.version > 1 && <span className="ml-1 text-[11px] font-normal text-ink-500">v{v.version}</span>}</div>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 sm:block sm:w-28 sm:flex-none"><div className="text-[15px] font-bold text-ink-900">{v.code}{v.version > 1 && <span className="ml-1 text-[11px] font-normal text-ink-500">v{v.version}</span>}</div>
         <div className="text-[11px] text-ink-400">{fmtDateTime(v.status_at)}</div>
         {xe && <XeTag x={(xec as any)?.[v.id]} />}</div>
       {/* Bản 36: tên đơn vị to hơn; MST nổi bật (⧉ copy · 🔍 lấy thông tin); ID đơn + sale thành nhãn; mã hàng rõ hơn */}
-      <div className="min-w-[220px] flex-1">
-        <div className="line-clamp-1 text-[15px] font-semibold leading-snug text-ink-900">{v.buyer_name || '—'}</div>
+      <div className="w-full sm:w-auto sm:min-w-[220px] sm:flex-1">
+        <div className="line-clamp-2 text-[15px] sm:line-clamp-1 font-semibold leading-snug text-ink-900">{v.buyer_name || '—'}</div>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
           {v.tax_code && <MstChip mst={v.tax_code} />}
           {v.mds && String(v.mds).split(/,\s*/).slice(0, 4).map((md: string) => <span key={md} className="rounded-md bg-ink-100 px-1.5 py-0.5 font-semibold text-ink-700">{md}</span>)}
@@ -76,11 +76,11 @@ function InvRows({ rows, loading, onOpen, empty, action, sale = false, sel, onSe
           {(!sale || a.isAdmin || a.seesTeam) && v.sale_id ? <span className="text-ink-500">Sale <b className="font-semibold text-ink-800">{a.personName(v.sale_id) || '—'}</b></span> : null}
           {pn && <PnTag c={(pnc as any)?.[v.id]} />}</div>
         {v.mas && <div className="mt-1 flex flex-wrap items-center gap-1 text-[11.5px]">{v.hds && <span className="rounded-md bg-ink-900 px-1.5 py-0.5 font-semibold text-white">HĐ {v.hds}</span>}{String(v.mas).split(', ').slice(0, 6).map((m: string) => <span key={m} className="rounded-md bg-brand-50 px-1.5 py-0.5 font-mono text-brand-800">{m}</span>)}{String(v.mas).split(', ').length > 6 && <span className="text-ink-400">+{String(v.mas).split(', ').length - 6} mã</span>}</div>}</div>
-      <div className="w-32 text-right text-[15px] font-bold tabular-nums text-ink-900">{money(tong)}{v.bien_max != null && Number(v.bien_max) > BIEN_DUYET && <div className="text-[11px] font-semibold text-amber-700">biên {pctTxt(Number(v.bien_max))}</div>}</div>
+      <div className="flex-1 text-[17px] font-bold sm:w-32 sm:flex-none sm:text-right sm:text-[15px] tabular-nums text-ink-900">{money(tong)}{v.bien_max != null && Number(v.bien_max) > BIEN_DUYET && <div className="text-[11px] font-semibold text-amber-700">biên {pctTxt(Number(v.bien_max))}</div>}</div>
       <div className="w-48">{v.misa_at && v.status === 'cho_nhap' && !(v.misa && v.misa.st !== 'da_xoa') ? <Badge color="amber">Đã export — chờ PDF nháp</Badge> : <SBadge s={v.status} />}<MisaTag v={v} />
         {v.status === 'da_ky' && v.ma_tra_cuu && <div className="mt-1"><TraCuu ma={v.ma_tra_cuu} /><div className="mt-1"><KyBtn v={v} /></div></div>}
         {who && <div className="mt-0.5 text-[11px] text-ink-500"><b className={who === 'Sale' ? 'text-brand-700' : 'text-amber-700'}>{who}</b>: {what}</div>}</div>
-      {action && <div onClick={e => e.stopPropagation()}>{action(v)}</div>}
+      {action && <div className="w-full sm:w-auto" onClick={e => e.stopPropagation()}>{action(v)}</div>}
     </div>; })}</div><Pager p={pg} total={rows.length} /></>;
 }
 /** Bản 74: dưới mã HĐ — số xe hàng + tên / mã xe đối soát (theo dòng nháp đã ghép) */
@@ -89,7 +89,7 @@ function XeTag({ x }: { x?: XeInfo }) {
   if (!x || !x.n) return null;
   const ds = x.xe || [];
   // Bản 75: tên xe to, đậm, dạng nhãn — hiện đủ mọi xe (không cắt bớt)
-  return <div className="mt-1.5 flex flex-col items-start gap-1" title={ds.map(t => t.ten + (t.ngay ? ' · ' + fmtDate(t.ngay) : '')).join('\n')}>
+  return <div className="flex flex-wrap items-start gap-1 sm:mt-1.5 sm:flex-col" title={ds.map(t => t.ten + (t.ngay ? ' · ' + fmtDate(t.ngay) : '')).join('\n')}>
     {ds.map(t => <span key={t.ten + (t.ngay || '')} className="inline-flex max-w-full items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[14px] font-bold leading-tight text-amber-900 ring-1 ring-amber-300">
       <span className="text-[12px]">🚚</span><span className="break-all">{t.ten}</span></span>)}
     {x.n > 1 && <span className="text-[11px] font-semibold text-ink-500">{x.n} xe</span>}</div>;
@@ -161,7 +161,7 @@ function KyTab({ sale, hd, rev, onOpen, onShipped, limit }: { sale: string; hd: 
   const tk = useTkSt(data); // bản 80: tình trạng tờ khai hải quan của từng phiếu
   return <><p className="mb-3 text-sm text-ink-600">Bấm mã tra cứu (ô xanh) để xem HĐ trên MISA, <b>⬇ Tải HĐ (PDF)</b> để tải bản đã ký (lưu sẵn trên Drive công ty), <b>📑 Tờ khai</b> để xem / tải / gửi khách tờ khai hải quan của đúng các mặt hàng trên HĐ. Cột bên phải: 🧾 Đơn đặt hàng · 🚚 Biên bản giao nhận · 📜 HĐ mua bán / 🤝 HĐ nguyên tắc · 🗂️ Cả bộ (ĐĐH + BBGN + HĐ đã ký) — ô có ✓ là đã tải. Dưới biểu tượng là <b>trạng thái hồ sơ</b>; bấm ⋯ để đánh dấu đã gửi khách hoặc tải bản đã ký lên. Ngày chứng từ = ngày HĐ đã ký.</p>
     <KyList data={data} onShip={(ids, clear) => setShip({ ids, clear })} render={(rows, sel, onSel, st, reload) => <Card bodyClass="p-0"><InvRows rows={rows} loading={loading} onOpen={onOpen} empty="Chưa có HĐ đã ký" sale xe sel={sel} onSel={onSel} pk="hd_ky"
-      action={v => <div className="flex flex-wrap items-center gap-2">{v.ky_v ? <ZaloSendBtn v={v} kind="ky" /> : null}<div className="flex w-[214px] flex-col gap-1.5"><TkBtn v={v} st={tk?.[v.id]} /><DocBtns v={v} st={st[v.id] || null} onChanged={reload} compact /></div></div>} /></Card>} />
+      action={v => <div className="flex flex-wrap items-center gap-2">{v.ky_v ? <ZaloSendBtn v={v} kind="ky" /> : null}<div className="flex w-full flex-col gap-1.5 sm:w-[214px]"><TkBtn v={v} st={tk?.[v.id]} /><DocBtns v={v} st={st[v.id] || null} onChanged={reload} compact /></div></div>} /></Card>} />
     {ship && <ShipCreate ids={ship.ids} onClose={() => setShip(null)} onDone={() => { ship.clear(); setShip(null); onShipped?.(); }} />}</>;
 }
 

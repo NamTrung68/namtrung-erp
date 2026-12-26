@@ -30,9 +30,9 @@ export function TkBtn({ v, st }: { v: { id: string; code?: string; so_hd?: strin
   const du = s.co === s.n;
   if (!s.co) return <span title={thieu(s)} className="inline-flex h-8 items-center justify-center rounded-xl border border-ink-200 bg-ink-50 px-3 text-xs font-semibold text-ink-400">📑 {s.cho_xe ? 'Chưa có tờ khai' : s.khong_xe === s.n ? 'Chưa gắn xe' : 'Tờ khai chờ ghép'}</span>;
   const so = `\nTờ khai số ${(s.tk || []).join(', ')}${du ? '' : '\n' + thieu(s)}`; const mau = du ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-800';
-  return <div className="grid w-[214px] max-w-full grid-cols-[3fr_1fr] gap-1.5" onClick={e => e.stopPropagation()}>
-    <button type="button" onClick={() => setOpen('hang')} title={'Chỉ các trang có mặt hàng của hóa đơn này' + so} className={cx('inline-flex h-9 min-w-0 items-center justify-center whitespace-nowrap rounded-xl border px-1 text-[13px] font-bold hover:shadow-md', mau)}>📑 Tờ khai{du ? '' : ` (${s.co}/${s.n} dòng)`}</button>
-    <button type="button" onClick={() => setOpen('gop')} title={'Gộp: 2 trang đầu của tờ khai + các trang có mặt hàng của hóa đơn này' + so} className={cx('inline-flex h-9 min-w-0 items-center justify-center rounded-xl border bg-white px-0 text-[11px] font-semibold hover:shadow-md', du ? 'border-emerald-300 text-emerald-800' : 'border-amber-300 text-amber-800')}>Gộp</button>
+  return <div className="grid w-full grid-cols-[3fr_1fr] gap-1.5 sm:w-[214px]" onClick={e => e.stopPropagation()}>
+    <button type="button" onClick={() => setOpen('hang')} title={'Chỉ các trang có mặt hàng của hóa đơn này' + so} className={cx('inline-flex h-11 min-w-0 items-center justify-center whitespace-nowrap sm:h-9 rounded-xl border px-1 text-[13px] font-bold hover:shadow-md', mau)}>📑 Tờ khai{du ? '' : ` (${s.co}/${s.n} dòng)`}</button>
+    <button type="button" onClick={() => setOpen('gop')} title={'Gộp: 2 trang đầu của tờ khai + các trang có mặt hàng của hóa đơn này' + so} className={cx('inline-flex h-11 min-w-0 items-center justify-center rounded-xl border bg-white sm:h-9 px-0 text-[11px] font-semibold hover:shadow-md', du ? 'border-emerald-300 text-emerald-800' : 'border-amber-300 text-amber-800')}>Gộp</button>
     {open && <TkView v={v} s={s} loai={open} onClose={() => setOpen(null)} />}</div>;
 }
 // Nội dung tờ khai của phiếu vừa mở: bấm nút còn lại không phải tải lại (giữ 5 phút, tối đa 10 phiếu)

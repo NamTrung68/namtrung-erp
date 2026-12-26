@@ -629,3 +629,4 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - Dữ liệu chỉ tải khi bấm; bấm nút còn lại của cùng hóa đơn không tải lại. Không phải up lại tờ khai, không có migration.
 - Hóa đơn gộp nhiều đơn nằm trên nhiều xe: 1 file PDF gồm trang hàng của mọi xe, xếp theo ngày tờ khai; xe nào chưa có tờ khai thì nút báo số dòng còn thiếu.
 - **Test:** `supabase/tests/99zv_v82.sql` (hóa đơn 4 xe cùng tên hàng, cùng số lượng), `tests/tokhai.test.ts`, e2e tay `tests/e2e/v80.cjs`.
+- **Điện thoại:** khung xem tờ khai / hóa đơn không còn trôi theo khi kéo trên iPhone (ghim trang nền `useKhoaCuon`, khung vẽ thẳng vào `body`), nút Đóng luôn ở đầu màn hình, đóng xong danh sách đứng đúng chỗ cũ. Dòng hóa đơn tab Đã ký xếp lại theo khổ dọc, nút tờ khai rộng hết hàng.
