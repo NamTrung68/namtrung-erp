@@ -1,6 +1,6 @@
 // Bản 80 — Kho tờ khai hải quan (#/hd/to-khai, Kế toán / BGĐ / Admin) + nút "📑 Tờ khai" trên hóa đơn đã ký (Sale)
 //  · Up nguyên thư mục / nhiều file / .zip của từng xe → đọc ngay trên trình duyệt → tự nhận xe → lưu file gốc lên Drive → máy chủ ghép dòng
-//  · Sale bấm nút: máy chủ chỉ trả trang hàng của phiếu đó (Bản 82: bỏ 2 trang chung), trình duyệt dựng PDF
+//  · Sale bấm nút: máy chủ chỉ trả trang chung + trang hàng của phiếu đó, trình duyệt dựng PDF (Bản 82: chỉ trang hàng, hoặc gộp 2 trang đầu)
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from '../../components/Layout';
 import { ask, Badge, Button, Card, cx, Empty, Input, Loading, Modal, Select, Table, Td, toast, useAction, useLoad } from '../../components/ui';
@@ -21,21 +21,27 @@ export function useTkSt(data?: any[] | null): Record<string, TkSt> | undefined {
   return m || undefined;
 }
 const thieu = (s: TkSt) => [s.n - s.co - s.cho_xe - s.khong_xe > 0 && `${s.n - s.co - s.cho_xe - s.khong_xe} dòng chờ kế toán ghép`, s.cho_xe > 0 && `${s.cho_xe} dòng thuộc xe chưa có tờ khai`, s.khong_xe > 0 && `${s.khong_xe} dòng chưa gắn xe đối soát`].filter(Boolean).join(' · ');
+/** Bản 82: 2 nút — "Tờ khai" (chỉ trang có hàng của HĐ, to gấp 3) và "Gộp" (thêm 2 trang đầu của mỗi tờ khai). Sale chọn theo yêu cầu của khách */
+type Loai = 'hang' | 'gop';
 export function TkBtn({ v, st }: { v: { id: string; code?: string; so_hd?: string | null; buyer_name?: string | null }; st?: TkSt }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<Loai | null>(null);
   const { data: own } = useLoad(() => (st ? Promise.resolve(null) : db.rpc<Record<string, TkSt>>('tk_phieu_tt', { p_ids: [v.id] }).then(m => m?.[v.id] || null).catch(() => null)), [v.id, !!st]);
   const s = st || own; if (!s) return null;
   const du = s.co === s.n;
   if (!s.co) return <span title={thieu(s)} className="inline-flex h-8 items-center justify-center rounded-xl border border-ink-200 bg-ink-50 px-3 text-xs font-semibold text-ink-400">📑 {s.cho_xe ? 'Chưa có tờ khai' : s.khong_xe === s.n ? 'Chưa gắn xe' : 'Tờ khai chờ ghép'}</span>;
-  return <span onClick={e => e.stopPropagation()}>
-    <button type="button" onClick={() => setOpen(true)} title={`Tờ khai số ${(s.tk || []).join(', ')}${du ? '' : '\n' + thieu(s)}`}
-      className={cx('inline-flex h-8 w-full items-center justify-center rounded-xl border px-3 text-xs font-bold hover:shadow-md', du ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-800')}>📑 Tờ khai{du ? '' : ` (${s.co}/${s.n} dòng)`}</button>
-    {open && <TkView v={v} s={s} onClose={() => setOpen(false)} />}</span>;
+  const so = `\nTờ khai số ${(s.tk || []).join(', ')}${du ? '' : '\n' + thieu(s)}`; const mau = du ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-800';
+  return <div className="grid w-[214px] max-w-full grid-cols-[3fr_1fr] gap-1.5" onClick={e => e.stopPropagation()}>
+    <button type="button" onClick={() => setOpen('hang')} title={'Chỉ các trang có mặt hàng của hóa đơn này' + so} className={cx('inline-flex h-9 min-w-0 items-center justify-center whitespace-nowrap rounded-xl border px-1 text-[13px] font-bold hover:shadow-md', mau)}>📑 Tờ khai{du ? '' : ` (${s.co}/${s.n} dòng)`}</button>
+    <button type="button" onClick={() => setOpen('gop')} title={'Gộp: 2 trang đầu của tờ khai + các trang có mặt hàng của hóa đơn này' + so} className={cx('inline-flex h-9 min-w-0 items-center justify-center rounded-xl border bg-white px-0 text-[11px] font-semibold hover:shadow-md', du ? 'border-emerald-300 text-emerald-800' : 'border-amber-300 text-amber-800')}>Gộp</button>
+    {open && <TkView v={v} s={s} loai={open} onClose={() => setOpen(null)} />}</div>;
 }
-function TkView({ v, s, onClose }: { v: any; s: TkSt; onClose: () => void }) {
-  const du = s.co === s.n;
-  return <PdfViewer id={'tk' + v.id} print loading="Đang dựng tờ khai…" name={tenTkPdf(v)} title={<>Tờ khai · {v.code} · {v.buyer_name}</>} sub={<>Số tờ khai {(s.tk || []).join(', ')}{du ? '' : <b className="text-amber-700"> · Còn thiếu: {thieu(s)}</b>}</>} onClose={onClose}
-    load={async () => { const r = await db.rpc<any>('tk_phieu', { p_invoice: v.id }); return tkPdf((r.phan as any[]).map(x => ({ ...x, dau: [] })), `Tờ khai hải quan ${(r.phan as any[]).map(x => x.so_tk).join(', ')}`); }} />;
+// Nội dung tờ khai của phiếu vừa mở: bấm nút còn lại không phải tải lại (giữ 5 phút, tối đa 10 phiếu)
+const nho = new Map<string, { at: number; p: Promise<any> }>();
+const layTk = (id: string) => { const c = nho.get(id); if (c && Date.now() - c.at < 3e5) return c.p; const p = db.rpc<any>('tk_phieu', { p_invoice: id }); nho.set(id, { at: Date.now(), p }); p.catch(() => nho.delete(id)); if (nho.size > 10) nho.delete(nho.keys().next().value!); return p; };
+function TkView({ v, s, loai, onClose }: { v: any; s: TkSt; loai: Loai; onClose: () => void }) {
+  const du = s.co === s.n; const gop = loai === 'gop';
+  return <PdfViewer id={'tk' + loai + v.id} print loading="Đang dựng tờ khai…" name={tenTkPdf(v, gop)} title={<>{gop ? 'Tờ khai (gộp 2 trang đầu)' : 'Tờ khai'} · {v.code} · {v.buyer_name}</>} sub={<>Số tờ khai {(s.tk || []).join(', ')}{du ? '' : <b className="text-amber-700"> · Còn thiếu: {thieu(s)}</b>}</>} onClose={onClose}
+    load={async () => { const phan = (await layTk(v.id)).phan as any[]; return tkPdf(phan.map(x => (gop ? x : { ...x, dau: [] })), `Tờ khai hải quan ${phan.map(x => x.so_tk).join(', ')}`); }} />;
 }
 
 // ---------------- Kế toán: kho ----------------

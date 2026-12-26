@@ -46,4 +46,4 @@ export function nhomXe(files: UpFile[]): UpNhom[] {
 export const ngayXe = (s: string) => (String(s).match(/(?:_|xe[_ ]?)(\d{1,2})[./]?(\d{2})(?!\d)/i) || []).slice(1, 3).map(x => x.padStart(2, '0')).join('');
 export const TEN_CAM = /[\\/:*?"<>|]+/g;
 /** Tên file PDF gửi khách */
-export const tenTkPdf = (o: { so_hd?: string | null; code?: string; buyer_name?: string | null }) => `To_khai_HD${String(o.so_hd || o.code || '').replace(/^0+(?=\d)/, '')}${o.buyer_name ? '_' + o.buyer_name.replace(TEN_CAM, ' ').trim().slice(0, 50).trim() : ''}.pdf`.replace(/\s+/g, ' ');
+export const tenTkPdf = (o: { so_hd?: string | null; code?: string; buyer_name?: string | null }, gop = false) => `To_khai_${gop ? 'gop_' : ''}HD${String(o.so_hd || o.code || '').replace(/^0+(?=\d)/, '')}${o.buyer_name ? '_' + o.buyer_name.replace(TEN_CAM, ' ').trim().slice(0, 50).trim() : ''}.pdf`.replace(/\s+/g, ' ');

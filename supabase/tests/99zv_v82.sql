@@ -1,4 +1,4 @@
--- Kiểm thử bản 82: tờ khai của phiếu chỉ có trang hàng; 1 hóa đơn gồm nhiều đơn nằm trên 4 xe
+-- Kiểm thử bản 82: 1 hóa đơn gồm nhiều đơn nằm trên 4 xe
 \set ON_ERROR_STOP 1
 create or replace function pg_temp.as_user(p_email text) returns void language plpgsql as $$
 begin perform set_config('request.jwt.claim.sub', coalesce((select id::text from public.profiles where email = p_email), ''), false); perform set_config('nt.scope', '', false); end $$;
@@ -30,7 +30,7 @@ reset role; select pg_temp.as_user('a@nt.vn'); set role authenticated;
 create temp table p82 as select public.tk_phieu('00000000-0000-0000-0082-0000000000b1') j;
 select pg_temp.check((select j->>'co' = '4' and jsonb_array_length(j->'phan') = 4 from p82), 'đủ 4 xe trong 1 file');
 select pg_temp.check((select string_agg(x->'trang'->0->'t'->>0, ',' order by o) = 'xe 1,xe 2,xe 3,xe 4' and bool_and(jsonb_array_length(x->'trang') = 1) from p82, jsonb_array_elements(j->'phan') with ordinality e(x, o)), 'mỗi xe đúng 1 trang của xe đó, theo ngày tờ khai, không lẫn xe');
-select pg_temp.check((select bool_and(x->'dau' = '[]'::jsonb) and position('cả lô' in j::text) = 0 and position('khách khác' in j::text) = 0 from p82, jsonb_array_elements(j->'phan') x group by j::text), 'không trả trang chung và hàng khách khác');
+select pg_temp.check((select position('khách khác' in j::text) = 0 and jsonb_array_length(j->'phan'->0->'dau') = 1 from p82), 'không có hàng khách khác; có trang đầu cho bản gộp');
 reset role; select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select pg_temp.check((select public.tk_ban_day_du((f->>'id')::uuid)::text like '%cả lô%' from jsonb_array_elements(public.tk_xe('00000000-0000-0000-0082-000000000001')->'files') f), 'bản đầy đủ trong kho vẫn có trang chung');
 reset role;
