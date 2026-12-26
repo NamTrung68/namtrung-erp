@@ -596,3 +596,20 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - Trang Xin nghỉ hiện số phép theo **năm của ngày nghỉ** đang chọn. Tab Phép còn lại xem được năm sau.
 - **Đơn vắt qua 2 năm** (VD 30/12 – 05/01): ngày nào trừ vào phép của năm đó; trước đây trừ hết vào năm cũ.
 - Hàm `leave_balance(p_profile, p_year, p_start, p_end)`, `app.leave_check`, `app.leave_carry`, `app.leave_uses`, `app.leave_accrued`. Nâng cấp: `supabase/migrations/0079_v79.sql`. Kiểm thử: `supabase/tests/99zt_v79.sql`.
+
+## Bản 80 — Kho tờ khai hải quan + tờ khai cắt theo hóa đơn (26/12/2026)
+
+- **Vì sao:** khách bán TMĐT bắt buộc phải có tờ khai nhập khẩu. Mỗi xe có 4–7 tờ khai, mỗi tờ khoảng 50 mặt hàng của nhiều khách, trước đây phải dò và cắt tay.
+- **Kho tờ khai** (`#/hd/to-khai`, Kế toán / BGĐ / Admin) → **⇪ Up tờ khai**: kéo thả thư mục xe, nhiều file `.xls` hoặc `.zip` tải từ Google Drive (không cần giải nén), nhiều xe một lần.
+  - Trình duyệt đọc ngay file tờ khai VNACCS, **tự nhận xe theo hàng bên trong** (trùng tên + SL với dòng đối soát); không đủ chắc thì theo ngày trong tên thư mục (`APTHJ090_1012` → xe 1012), cuối cùng chọn tay. Báo thiếu tờ (VD 6/7).
+  - File gốc lưu Google Drive công ty: `ERP_NAMTRUNG/To khai/<năm-tháng>/<xe>`. CO, chứng từ khác lưu cùng xe để tra / tải, không gửi sale.
+  - Bấm vào xe: xem PDF đầy đủ, tải file gốc, tải cả xe `.zip`, gỡ file. Up lại cùng số tờ khai → thay bản cũ, giữ dòng đã ghép nếu tên + SL không đổi.
+- **Ghép dòng tờ khai ↔ dòng đối soát của xe** (`app.tk_ghep_xe`, máy chủ): ① tên trên **HĐ chính thức APT** trùng (không kể dấu, dấu câu, hoa thường) + đúng SL → ② tên nháp trùng + đúng SL → ③ đúng SL + mã HS, tên giống ≥ 60% và hơn hẳn dòng kế tiếp (hiện ở "nên xem lại") → ④ kế toán chọn tay. Nhiều dòng trùng cả tên lẫn SL: chỉ tự ghép khi hai bên bằng số dòng, cặp theo giá.
+  - Kiểm trên 2 xe thật (0711, 1012): 223/223 dòng, 117/117 phiếu đã ký.
+  - Xe hoặc HĐ APT nạp sau tờ khai → tự ghép lại (trigger; lỗi ghép không chặn việc nạp).
+- **Sale — Hóa đơn của tôi → Đã ký → 📑 Tờ khai:** xem, tải PDF, chia sẻ Zalo (điện thoại). PDF = 2 trang chung + đúng các trang hàng của phiếu, nguyên nội dung tờ khai; phiếu nhiều tờ khai / nhiều xe gộp 1 file. Nút xanh = đủ, vàng = thiếu dòng, xám = chưa có.
+  - Máy chủ chỉ trả trang của phiếu **đã ký** trong phạm vi sale; bản đầy đủ và file gốc chỉ Kế toán / BGĐ / Admin (có hàng và giá nhập của khách khác). Mỗi lần xem ghi nhật ký.
+  - Up xong, sale có phiếu đã ký đủ tờ khai được báo 1 thông báo / xe (chỉ xe trong 14 ngày gần đây, bỏ tick được).
+- **Không cần máy chủ chuyển đổi, không cần cập nhật Apps Script.** PDF dựng trên trình duyệt từ nội dung in của file `.xls` (`src/lib/xls.ts`, `tokhai.ts`, `tkpdf.ts`; phông `public/fonts/tk-*.ttf`).
+- Bảng mới `tk_files`, `tk_trang` (không vào sao lưu hằng ngày — file gốc đã ở Drive), `tk_hang`, `tk_ghep`. Sửa `drive_redeem`, `backup_tables`. Sửa kèm: tab Đã ký trên điện thoại hết tràn ngang.
+- **Migration** `0080_v80.sql`. **Test:** `supabase/tests/99zu_v80.sql`, `tests/tokhai.test.ts`; e2e tay `tests/e2e/v80.cjs`.

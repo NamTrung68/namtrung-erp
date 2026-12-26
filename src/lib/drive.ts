@@ -69,6 +69,12 @@ export function scanFile(c: DriveCfg, scanId: string): Promise<Blob> {
   if (cache.size > 40) cache.delete(cache.keys().next().value!);
   return p;
 }
+/** Bản 80: tải file gốc trong kho tờ khai (Kế toán / BGĐ / Admin — vé dùng 1 lần, không giữ trong bộ nhớ vì file lớn) */
+export async function tkFile(c: DriveCfg, id: string): Promise<Blob> {
+  const j = await call(c, { action: 'get', ticket: await db.rpc<string>('tk_file_ticket', { p_id: id }) });
+  const bin = atob(j.data); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Blob([u8], { type: j.mime || 'application/octet-stream' });
+}
 export const hdFileCached = (fileId: string) => cache.has(fileId);
 export const clearHdCache = () => cache.clear();
 

@@ -1,0 +1,3 @@
+tk-sans*.ttf, tk-mono*.ttf: rút gọn bộ ký tự (Latin + tiếng Việt) từ phông Liberation Sans / Liberation Mono 2.x
+Copyright (c) 2010 Google Corporation, (c) 2012 Red Hat, Inc. — SIL Open Font License 1.1 (https://openfontlicense.org)
+Dùng để dựng PDF tờ khai hải quan (src/lib/tkpdf.ts).

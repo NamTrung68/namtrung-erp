@@ -165,6 +165,18 @@ Các mức lấy theo **Cấu hình → Kế toán – Hóa đơn** (mặc đị
 ### Mở chặn HĐ
 Dòng bị chặn mà cần mở (có lý do chính đáng) → người được cấp quyền vào [Duyệt mở chặn HĐ](#/acc/approve). Admin / BGĐ chọn người duyệt ở **Cấu hình → Kế toán – Hóa đơn**.` },
 
+  { id: 'to-khai', icon: '📑', title: 'Tờ khai hải quan theo hóa đơn', who: ['Kế toán', 'Sale'], text: `
+### Kế toán làm — [Kho tờ khai](#/hd/to-khai)
+1. Bấm **⇪ Up tờ khai** → chọn cả thư mục của xe (hoặc nhiều file, hoặc file .zip tải từ Drive). Up được nhiều xe một lần.
+2. Hệ thống đọc từng tờ khai, **tự nhận ra xe** theo hàng bên trong. Kiểm lại tên xe rồi bấm **Lưu & ghép**. File gốc lưu trên Google Drive công ty.
+3. Xe còn **dòng chưa có tờ khai** → bấm vào xe, chọn tay dòng tờ khai tương ứng.
+4. Up lại cùng số tờ khai (tờ khai sửa) → thay bản cũ.
+
+### Sale làm
+[Hóa đơn của tôi](#/hd) → **Đã ký** → bấm **📑 Tờ khai** ở dòng hóa đơn: xem, tải PDF, chia sẻ Zalo. File chỉ gồm trang chung và trang hàng của đúng hóa đơn đó.
+
+> Nút màu xanh = đủ tờ khai. Màu vàng = còn thiếu dòng, chờ kế toán ghép. Màu xám = xe chưa có tờ khai.` },
+
   { id: 'chu-ky-2', icon: '②', title: 'Chu kỳ 2 — Nạp HĐ chính thức APT (đầu vào)', who: ['Kế toán'], text: `
 1. APT xuất HĐ chính thức → kế toán vào [Bàn làm việc kế toán](#/hd/kt) → **⇪ ② Nạp HĐ chính thức APT**.
 2. Hệ thống ghép mỗi dòng HĐ ký về **dòng nháp của xe** theo **tên hàng** (bỏ khoảng trắng, dấu chấm cuối) **+ số lượng**. Tên trên HĐ ký và nháp giống ~99% nên khớp được; APT không giữ mã khai báo trên HĐ ký.

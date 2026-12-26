@@ -26,6 +26,7 @@ import { ShipCreate, ShipList, useShipCounts } from './ChuyenPhat';
 import { MstChip } from '../../components/MstCheck';
 import { Pager, usePager } from '../../components/Pager';
 import { PnTag, pnCheck, pnLabel, type PnCheck } from './PnCheck';
+import { TkBtn, useTkSt } from './ToKhai';
 import { ZaloSendBtn } from '../../components/ZaloSend';
 import { DaLoai, askLyDo, idsChuaGhepHd } from './LoaiHd';
 
@@ -157,9 +158,10 @@ function SaleList({ statuses, sale, hd, rev, onOpen, empty, hint, send }: { stat
 function KyTab({ sale, hd, rev, onOpen, onShipped, limit }: { sale: string; hd: string; rev: number; onOpen: (id: string) => void; onShipped?: () => void; limit?: number }) {
   const { data, loading } = useInv(['da_ky'], { sale, hd, dir: 'desc', limit: limit || 500 }, [rev]); // bản 45: đã phân trang → lấy 500 HĐ mới nhất (thay cho màn Lưu trữ riêng)
   const [ship, setShip] = useState<{ ids: string[]; clear: () => void } | null>(null);
-  return <><p className="mb-3 text-sm text-ink-600">Bấm mã tra cứu (ô xanh) để xem HĐ trên MISA, <b>⬇ Tải HĐ (PDF)</b> để tải bản đã ký (lưu sẵn trên Drive công ty). Cột bên phải: 🧾 Đơn đặt hàng · 🚚 Biên bản giao nhận · 📜 HĐ mua bán / 🤝 HĐ nguyên tắc · 🗂️ Cả bộ (ĐĐH + BBGN + HĐ đã ký) — ô có ✓ là đã tải. Dưới biểu tượng là <b>trạng thái hồ sơ</b>; bấm ⋯ để đánh dấu đã gửi khách hoặc tải bản đã ký lên. Ngày chứng từ = ngày HĐ đã ký.</p>
+  const tk = useTkSt(data); // bản 80: tình trạng tờ khai hải quan của từng phiếu
+  return <><p className="mb-3 text-sm text-ink-600">Bấm mã tra cứu (ô xanh) để xem HĐ trên MISA, <b>⬇ Tải HĐ (PDF)</b> để tải bản đã ký (lưu sẵn trên Drive công ty), <b>📑 Tờ khai</b> để xem / tải / gửi khách tờ khai hải quan của đúng các mặt hàng trên HĐ. Cột bên phải: 🧾 Đơn đặt hàng · 🚚 Biên bản giao nhận · 📜 HĐ mua bán / 🤝 HĐ nguyên tắc · 🗂️ Cả bộ (ĐĐH + BBGN + HĐ đã ký) — ô có ✓ là đã tải. Dưới biểu tượng là <b>trạng thái hồ sơ</b>; bấm ⋯ để đánh dấu đã gửi khách hoặc tải bản đã ký lên. Ngày chứng từ = ngày HĐ đã ký.</p>
     <KyList data={data} onShip={(ids, clear) => setShip({ ids, clear })} render={(rows, sel, onSel, st, reload) => <Card bodyClass="p-0"><InvRows rows={rows} loading={loading} onOpen={onOpen} empty="Chưa có HĐ đã ký" sale xe sel={sel} onSel={onSel} pk="hd_ky"
-      action={v => <div className="flex flex-wrap items-center gap-2">{v.ky_v ? <ZaloSendBtn v={v} kind="ky" /> : null}<DocBtns v={v} st={st[v.id] || null} onChanged={reload} compact /></div>} /></Card>} />
+      action={v => <div className="flex flex-wrap items-center gap-2">{v.ky_v ? <ZaloSendBtn v={v} kind="ky" /> : null}<div className="flex w-[214px] flex-col gap-1.5"><TkBtn v={v} st={tk?.[v.id]} /><DocBtns v={v} st={st[v.id] || null} onChanged={reload} compact /></div></div>} /></Card>} />
     {ship && <ShipCreate ids={ship.ids} onClose={() => setShip(null)} onDone={() => { ship.clear(); setShip(null); onShipped?.(); }} />}</>;
 }
 
