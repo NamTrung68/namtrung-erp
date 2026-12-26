@@ -47,7 +47,7 @@ export function KhoToKhai() {
   const ds = data || []; const c = (k: string) => ds.filter(x => ttXe(x)[0] === k).length;
   const rows = ds.filter(x => (!f || ttXe(x)[0] === f) && (!q.trim() || x.ten.toLowerCase().includes(q.trim().toLowerCase())));
   return <Layout title="Kho tờ khai" actions={<Button variant="primary" onClick={() => setUp(true)}>⇪ Up tờ khai</Button>}>
-    <p className="mb-3 text-sm text-ink-600">Up nguyên file tờ khai (.xls), CO và chứng từ của từng xe. Hệ thống tự ghép với mã hàng; sale vào <b>Hóa đơn của tôi → Đã ký → 📑 Tờ khai</b> lấy đúng phần của hóa đơn. File gốc lưu trên Google Drive công ty.</p>
+    <p className="mb-3 text-sm text-ink-600">Up nguyên file tờ khai (.xls, .xlsx), CO và chứng từ của từng xe. Hệ thống tự ghép với mã hàng; sale vào <b>Hóa đơn của tôi → Đã ký → 📑 Tờ khai</b> lấy đúng phần của hóa đơn. File gốc lưu trên Google Drive công ty.</p>
     <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
       <Input className="mr-2 max-w-xs" placeholder="🔎 Tên xe…" value={q} onChange={e => setQ(e.target.value)} />
       {([['', 'Tất cả', ds.length], ['chua', 'Chưa có tờ khai', c('chua')], ['thieu', 'Thiếu tờ', c('thieu')], ['ghep', 'Còn dòng chưa ghép', c('ghep')], ['du', 'Đủ', c('du')]] as [string, string, number][]).map(([k, l, n]) =>
@@ -72,7 +72,7 @@ async function tuKeoTha(dt: DataTransfer): Promise<{ path: string; blob: Blob }[
   };
   for (const e of ents) await di(e); return out;
 }
-type Nhom = UpNhom & { xe: string; khop: number; dong: number; on: boolean; kq?: { ok: number; loi: string[]; ghep: string } };
+type Nhom = UpNhom & { do: { id: string; n: number }[]; xe: string; khop: number; dong: number; on: boolean; kq?: { ok: number; loi: string[]; ghep: string } };
 function UpToKhai({ xe, onClose }: { xe: Xe[]; onClose: () => void }) {
   const a = useApp(); const [ds, setDs] = useState<Nhom[]>([]); const [step, setStep] = useState(''); const [busy, setBusy] = useState(false); const [drag, setDrag] = useState(false); const [bao, setBao] = useState(true);
   const dir = useRef<HTMLInputElement>(null), many = useRef<HTMLInputElement>(null);
@@ -89,7 +89,7 @@ function UpToKhai({ xe, onClose }: { xe: Xe[]; onClose: () => void }) {
         const nx = ngayXe(n.ten); const theoTen = nx ? xe.filter(x => ngayXe(x.ten) === nx) : []; const top = m?.[0];
         // chắc chắn khi trùng ≥ 3 dòng và hơn hẳn xe kế tiếp; không thì lấy theo ngày trong tên thư mục
         const chac = top && top.n >= 3 && top.n >= 2 * (m[1]?.n || 0); const id = chac ? top.id : theoTen.length === 1 ? theoTen[0].id : '';
-        out.push({ ...n, xe: id, khop: m?.find(x => x.id === id)?.n || 0, dong: hang.length, on: !!id });
+        out.push({ ...n, do: m || [], xe: id, khop: m?.find(x => x.id === id)?.n || 0, dong: hang.length, on: !!id });
       }
       setDs(x => [...x.filter(o => !out.some(n => n.key === o.key)), ...out]); if (!out.length) toast.err('Không có file nào đọc được');
     } catch (e: any) { toast.err(e?.message || String(e)); } finally { setStep(''); setBusy(false); }
@@ -122,21 +122,23 @@ function UpToKhai({ xe, onClose }: { xe: Xe[]; onClose: () => void }) {
     <Button variant="primary" loading={busy} disabled={!chon.length} onClick={luu}>Lưu & ghép {chon.length || ''} xe</Button></>}>
     <div onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); tuKeoTha(e.dataTransfer).then(doc).catch(x => toast.err(x)); }}
       className={cx('rounded-2xl border-2 border-dashed px-4 py-6 text-center text-sm', drag ? 'border-brand-500 bg-brand-50' : 'border-ink-300')}>
-      <b>Kéo thả thư mục xe, file .xls hoặc .zip vào đây</b><div className="mt-1 text-xs text-ink-500">Tải thư mục từ Google Drive về là file .zip — kéo thẳng vào, không cần giải nén. Up được nhiều xe một lần.</div>
+      <b>Kéo thả thư mục xe, file .xls / .xlsx hoặc .zip vào đây</b><div className="mt-1 text-xs text-ink-500">Tải thư mục từ Google Drive về là file .zip — kéo thẳng vào, không cần giải nén. Up được nhiều xe một lần.</div>
       <div className="mt-3 flex flex-wrap justify-center gap-2"><Button disabled={busy} onClick={() => dir.current?.click()}>📁 Chọn thư mục</Button><Button disabled={busy} onClick={() => many.current?.click()}>📄 Chọn file / .zip</Button></div>
       <input ref={dir} type="file" className="hidden" multiple {...({ webkitdirectory: '' } as any)} onChange={e => { const l = Array.from(e.target.files || []); e.target.value = ''; doc(l.map(f => ({ path: (f as any).webkitRelativePath || f.name, blob: f }))); }} />
       <input ref={many} data-up type="file" className="hidden" multiple onChange={e => { const l = Array.from(e.target.files || []); e.target.value = ''; doc(l.map(f => ({ path: f.name, blob: f }))); }} /></div>
     {step && <div className="mt-3 rounded-lg bg-brand-50 p-3 text-sm font-semibold text-brand-800">{step}</div>}
-    <div className="mt-3 space-y-2">{ds.map(n => { const hong = n.files.filter(f => f.loi), khac = n.files.filter(f => !f.tk); const doi = (id: string) => set(n.key, { xe: id, on: !!id, khop: 0 });
+    <div className="mt-3 space-y-2">{ds.map(n => { const hong = n.files.filter(f => f.loi), khac = n.files.filter(f => !f.tk), ghi = n.files.filter(f => f.ghi), x = xe.find(z => z.id === n.xe), conLai = x ? x.dong - n.khop : 0; const doi = (id: string) => set(n.key, { xe: id, on: !!id, khop: n.do.find(z => z.id === id)?.n || 0 });
       return <div key={n.key} className={cx('rounded-xl border p-3 text-sm', n.kq ? (n.kq.loi.length ? 'border-red-300 bg-red-50/40' : 'border-emerald-300 bg-emerald-50/50') : !n.xe ? 'border-amber-300 bg-amber-50/50' : 'border-ink-200')}>
         <div className="flex flex-wrap items-center gap-2">
           <input type="checkbox" className="h-4 w-4" disabled={busy || !n.xe} checked={n.on} onChange={e => set(n.key, { on: e.target.checked })} />
           <b className="min-w-[140px]">{n.ten}</b><span className="text-xs text-ink-600">{n.to ? `${n.to}/${n.tong} tờ khai · ${num(n.dong, 0)} dòng hàng` : 'Không có tờ khai'}{khac.length ? ` · ${khac.length} file khác` : ''}</span>
-          {n.to > 0 && n.to < n.tong && <Badge color="amber">Thiếu {n.tong - n.to} tờ</Badge>}
+          {n.to > 0 && n.to < n.tong && <Badge color="amber">Thiếu tờ {n.thieu.join(', ')}/{n.tong}</Badge>}
           <span className="ml-auto text-xs text-ink-500">Xe:</span><Select className="w-64" placeholder="— Chọn xe —" options={opts} value={n.xe} onChange={doi} disabled={busy} />
-          {n.khop > 0 ? <Badge color="green">Trùng {n.khop} dòng</Badge> : n.xe && n.to ? <Badge color="amber">Kiểm tra lại xe</Badge> : null}</div>
+          {n.khop > 0 ? <span title={`Xe này có ${x?.dong} dòng hàng của mình trên ERP; ${n.khop} dòng tìm thấy đúng tên + số lượng trong ${n.dong} dòng tờ khai. Dòng tờ khai còn lại là hàng của bên khác khai chung.`}><Badge color={conLai > 0 ? 'amber' : 'green'}>Khớp {n.khop}/{x?.dong} dòng của xe</Badge></span> : n.xe && n.to ? <Badge color="amber">Kiểm tra lại xe</Badge> : null}</div>
+        {n.khop > 0 && conLai > 0 && !n.kq && <div className="mt-1 text-xs text-amber-800">{conLai} dòng của xe chưa khớp đúng tên + số lượng{n.thieu.length ? ' — có thể nằm ở tờ khai còn thiếu' : ''}. Cứ lưu: hệ thống thử ghép theo tên gần giống, còn sót thì chọn tay ở Kho tờ khai → bấm vào xe.</div>}
         {!n.xe && !n.kq && <div className="mt-1 text-xs text-amber-800">Chưa nhận ra xe — xe chưa có trong Danh sách xe đối soát, hoặc chọn tay.</div>}
         {hong.map(f => <div key={f.name} className="mt-1 text-xs text-amber-800">{f.name}: {f.loi} — sẽ lưu như chứng từ khác, không cắt được cho sale.</div>)}
+        {ghi.map(f => <div key={f.name} className="mt-1 text-xs text-ink-500">{f.name}: {f.ghi} — vẫn lưu kèm xe, không ảnh hưởng tờ khai.</div>)}
         {n.trung.length > 0 && <div className="mt-1 text-xs text-ink-500">Bỏ qua {n.trung.length} file trùng số tờ khai.</div>}
         {n.kq && <div className="mt-1 text-xs font-semibold text-emerald-800">Đã lưu {n.kq.ok} file · {n.kq.ghep}</div>}
         {n.kq?.loi.map((l, i) => <div key={i} className="text-xs text-red-700">✗ {l}</div>)}

@@ -613,3 +613,10 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - **Không cần máy chủ chuyển đổi, không cần cập nhật Apps Script.** PDF dựng trên trình duyệt từ nội dung in của file `.xls` (`src/lib/xls.ts`, `tokhai.ts`, `tkpdf.ts`; phông `public/fonts/tk-*.ttf`).
 - Bảng mới `tk_files`, `tk_trang` (không vào sao lưu hằng ngày — file gốc đã ở Drive), `tk_hang`, `tk_ghep`. Sửa `drive_redeem`, `backup_tables`. Sửa kèm: tab Đã ký trên điện thoại hết tràn ngang.
 - **Migration** `0080_v80.sql`. **Test:** `supabase/tests/99zu_v80.sql`, `tests/tokhai.test.ts`; e2e tay `tests/e2e/v80.cjs`.
+
+## Bản 81 — Up tờ khai: đọc file .xlsx, hiện "khớp X/Y dòng của xe" (26/12/2026)
+
+- **Đọc được tờ khai `.xlsx`.** Có tờ khai từng được mở và lưu lại bằng Google Sheets / Excel mới thành `.xlsx`, trước đây ERP coi là chứng từ khác nên báo "Thiếu 1 tờ" (VD xe 1011, tờ 3/3). File kiểu này mất điểm ngắt trang → tách trang theo dấu `<IMP>` đầu mỗi trang.
+- Màn hình up hiện **Khớp X/Y dòng của xe**: Y = số dòng hàng của xe trên ERP, X = số dòng tìm thấy đúng tên + SL trong tờ khai. Chưa đủ thì ghi rõ còn mấy dòng và cách xử lý.
+- Thiếu tờ thì ghi **số thứ tự tờ thiếu** (VD "Thiếu tờ 3/3"). File không phải tờ khai (bảng kê danh sách hàng) chỉ ghi chú xám, không còn là cảnh báo.
+- Chỉ đổi giao diện + bộ đọc file, không có migration. **Test:** `tests/tokhai.test.ts`.

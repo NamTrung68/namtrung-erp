@@ -99,3 +99,41 @@ export function readXls(buf: ArrayBuffer): XlsBook {
   });
   return { sheets, fonts, xfs };
 }
+
+// ---------------- .xlsx (Bản 81): cùng cấu trúc với .xls — tờ khai có người mở ra lưu lại bằng Excel mới / Google Sheets ----------------
+const ENT: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
+const giai = (s: string) => s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENT[e] ?? m));
+const attr = (t: string, n: string) => { const m = t.match(new RegExp(`(?:^|\\s)${n}="([^"]*)"`)); return m ? giai(m[1]) : null; };
+const chu = (x: string) => giai([...x.replace(/<rPh[\s\S]*?<\/rPh>/g, '').matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(m => m[1]).join(''));
+const ref = (a: string): [number, number] => { const m = a.match(/^\$?([A-Z]+)\$?(\d+)$/)!; let c = 0; for (const k of m[1]) c = c * 26 + k.charCodeAt(0) - 64; return [Number(m[2]) - 1, c - 1]; };
+const khoi = (x: string, tag: string) => x.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`))?.[1] || '';
+const the = (x: string, tag: string) => [...x.matchAll(new RegExp(`<${tag}((?:\\s[^>]*?)?)(?:/>|>([\\s\\S]*?)</${tag}>)`, 'g'))].map(m => ({ a: m[1] || '', t: m[2] || '' }));
+
+/** files: nội dung đã giải nén của .xlsx */
+export function readXlsxBook(files: Map<string, Uint8Array>): XlsBook {
+  const dec = new TextDecoder(); const get = (p: string) => (files.has(p) ? dec.decode(files.get(p)!) : '');
+  const sst = the(get('xl/sharedStrings.xml'), 'si').map(x => chu(x.t)); const sty = get('xl/styles.xml');
+  const fonts: XlsFont[] = the(khoi(sty, 'fonts'), 'font').map(x => ({ name: attr(x.t.match(/<name[^>]*>/)?.[0] || '', 'val') || 'Arial', size: Number(attr(x.t.match(/<sz[^>]*>/)?.[0] || '', 'val') || 10), bold: /<b(?:\s*\/>|\s+val="(?:1|true)")/.test(x.t) }));
+  const bor = the(khoi(sty, 'borders'), 'border').map(x => { const co = (n: string) => { const s = x.t.match(new RegExp(`<${n}\\s[^>]*style="([^"]+)"`))?.[1]; return !!s && s !== 'none'; }; return { l: co('left'), r: co('right'), t: co('top'), b: co('bottom') }; });
+  const HOR: Record<string, number> = { left: 1, center: 2, right: 3, fill: 4, justify: 5, centerContinuous: 6 }, VER: Record<string, number> = { top: 0, center: 1, bottom: 2 };
+  const xfs: XlsXf[] = the(khoi(sty, 'cellXfs'), 'xf').map(x => { const al = x.t.match(/<alignment[^>]*>/)?.[0] || ''; const b = bor[Number(attr(x.a, 'borderId') || 0)] || { l: false, r: false, t: false, b: false };
+    return { font: Number(attr(x.a, 'fontId') || 0), hor: HOR[attr(al, 'horizontal') || ''] || 0, ver: VER[attr(al, 'vertical') || 'bottom'] ?? 2, wrap: /^(1|true)$/.test(attr(al, 'wrapText') || ''), ...b }; });
+  const rel = new Map(the(get('xl/_rels/workbook.xml.rels'), 'Relationship').map(x => [attr(x.a, 'Id'), (attr(x.a, 'Target') || '').replace(/^\/?(xl\/)?/, 'xl/')]));
+  const sheets = the(get('xl/workbook.xml'), 'sheet').map(w => {
+    const x = get(rel.get(attr(w.a, 'r:id')) || ''); const fm = x.match(/<sheetFormatPr[^>]*>/)?.[0] || '';
+    const s: XlsSheet = { name: attr(w.a, 'name') || '', nrows: 0, ncols: 0, cells: new Map(), merges: [], colW: [], rowH: new Map(), defRowH: Number(attr(fm, 'defaultRowHeight') || 12.75), breaks: the(khoi(x, 'rowBreaks'), 'brk').map(b => Number(attr(b.a, 'id'))), scale: Number(attr(x.match(/<pageSetup[^>]*>/)?.[0] || '', 'scale') || 93) };
+    for (const r of the(khoi(x, 'sheetData'), 'row')) {
+      const i = Number(attr(r.a, 'r')) - 1; if (/^(1|true)$/.test(attr(r.a, 'hidden') || '')) s.rowH.set(i, 0); else if (attr(r.a, 'ht')) s.rowH.set(i, Number(attr(r.a, 'ht')));
+      for (const c of the(r.t, 'c')) {
+        const [, j] = ref(attr(c.a, 'r')!); if (j > 255) continue; const t = attr(c.a, 't'); const v = c.t.match(/<v[^>]*>([\s\S]*?)<\/v>/)?.[1];
+        s.cells.set(cellKey(i, j), { xf: Number(attr(c.a, 's') || 0), v: t === 's' ? sst[Number(v)] ?? '' : t === 'inlineStr' ? chu(c.t) : v === undefined ? null : t === 'str' || t === 'b' || t === 'e' ? giai(v) : Number(v) });
+        s.nrows = Math.max(s.nrows, i + 1); s.ncols = Math.max(s.ncols, j + 1);
+      }
+    }
+    for (const m of the(khoi(x, 'mergeCells'), 'mergeCell')) { const [a, b] = attr(m.a, 'ref')!.split(':'); if (b) { const p = ref(a), q = ref(b); s.merges.push([p[0], q[0], p[1], q[1]]); } }
+    const cw: Record<number, number> = {}; the(khoi(x, 'cols'), 'col').forEach(c => { for (let j = Number(attr(c.a, 'min')) - 1; j < Math.min(Number(attr(c.a, 'max')), 256); j++) cw[j] = /^(1|true)$/.test(attr(c.a, 'hidden') || '') ? 0 : Number(attr(c.a, 'width')); });
+    s.colW = Array.from({ length: Math.max(s.ncols, 1) }, (_, j) => cw[j] ?? Number(attr(fm, 'defaultColWidth') || 9)); return s;
+  });
+  if (!sheets.length) throw new Error('File .xlsx không có bảng tính');
+  return { sheets, fonts: fonts.length ? fonts : [{ name: 'Arial', size: 10, bold: false }], xfs };
+}
