@@ -1,7 +1,8 @@
 // Bản 80 — Tờ khai hải quan nhập khẩu (VNACCS, file .xls APT gửi): đọc thông tin + tách từng trang để cắt theo hóa đơn.
 // Mẫu cố định: 2 trang chung, sau đó mỗi mặt hàng 1 trang. Mỗi trang lưu thành "nét vẽ" (chữ + đường kẻ, đơn vị pt trên khổ A4);
 // phần giống nhau của các trang hàng (nhãn, đường kẻ) lưu 1 lần ở `khung` cho nhẹ. PDF dựng lại ở tkpdf.ts.
-import { cellKey, readXls, type XlsBook, type XlsSheet } from './xls';
+import { cellKey, readXls, readXlsxBook, type XlsBook, type XlsSheet } from './xls';
+import { unzip } from './xlsx';
 
 /** Chữ: [x, y, rộng, cao, phông, ngang 0 trái · 1 giữa · 2 phải, dọc 0 trên · 1 giữa · 2 dưới, xuống dòng 0/1, nội dung] — phông: s|m (thường|đều nét) + b? + cỡ, hoặc "bar<cỡ>" */
 export type TkText = [number, number, number, number, string, number, number, number, string];
@@ -61,13 +62,20 @@ export function tachKhung(pages: TkPage[]): { khung: TkPage; rieng: TkPage[] } {
   return { khung, rieng: pages.map((p, i) => (trong.has(i) ? { t: p.t.filter(x => !ct.has(J(x))), l: [] } : { ...p, k: 1 })) };
 }
 
-export function parseToKhai(buf: ArrayBuffer): ToKhai {
-  const b = readXls(buf);
+/** Đọc tờ khai .xls hoặc .xlsx (nhận theo nội dung file, không theo đuôi) */
+export async function docToKhai(buf: ArrayBuffer): Promise<ToKhai> {
+  const u = new Uint8Array(buf, 0, Math.min(4, buf.byteLength)); return parseToKhai(u[0] === 0x50 && u[1] === 0x4b ? readXlsxBook(await unzip(buf)) : buf);
+}
+export class KhongPhaiToKhai extends Error {}
+export function parseToKhai(src: ArrayBuffer | XlsBook): ToKhai {
+  const b = src instanceof ArrayBuffer ? readXls(src) : src;
   const s = b.sheets.find(x => x.name.trim().toUpperCase() === 'TKN') || b.sheets.find(x => { for (const c of x.cells.values()) if (typeof c.v === 'string' && /Tờ khai hàng hóa nhập khẩu/i.test(c.v.normalize('NFC'))) return true; return false; });
-  if (!s || !s.nrows) throw new Error('Không phải tờ khai nhập khẩu (không thấy trang TKN)');
+  if (!s || !s.nrows) throw new KhongPhaiToKhai('Không phải tờ khai nhập khẩu');
   const merges = new Map<number, [number, number, number, number]>(); const covered = new Set<number>();
   for (const m of s.merges) { merges.set(cellKey(m[0], m[2]), m); for (let r = m[0]; r <= m[1]; r++) for (let c = m[2]; c <= m[3]; c++) covered.add(cellKey(r, c)); }
-  const cuts = [0, ...s.breaks.filter(x => x > 0 && x < s.nrows).sort((x, y) => x - y), s.nrows].filter((x, i, a) => i === 0 || x !== a[i - 1]);
+  // Mỗi trang tờ khai mở đầu bằng <IMP>; dùng dấu này trước (file lưu lại bằng Google Sheets mất điểm ngắt trang), không có thì theo ngắt trang
+  const imp: number[] = []; for (let r = 0; r < s.nrows; r++) for (let c = 0; c < 6; c++) if (String(s.cells.get(cellKey(r, c))?.v ?? '').trim() === '<IMP>') { imp.push(r); break; }
+  const cuts = [0, ...(imp.length > 1 ? imp : s.breaks).filter(x => x > 0 && x < s.nrows).sort((x, y) => x - y), s.nrows].filter((x, i, a) => i === 0 || x !== a[i - 1]);
   /** Ô có nhãn → các giá trị bên phải cùng dòng */
   const right = (from: number, to: number, nhan: string): (string | number)[] | null => { for (let r = from; r < to; r++) for (let c = 0; c < s.ncols; c++) { const v = s.cells.get(cellKey(r, c))?.v; if (typeof v !== 'string' || v.normalize('NFC').trim() !== nhan) continue;
     const o: (string | number)[] = []; for (let z = c + 1; z < s.ncols; z++) { const y = s.cells.get(cellKey(r, z))?.v; if (y !== null && y !== undefined && String(y).trim() !== '') o.push(typeof y === 'string' ? y.normalize('NFC').trim() : y); } return o; } return null; };
