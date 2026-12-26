@@ -1,6 +1,7 @@
 // File PDF hóa đơn MISA (nháp / đã ký) lưu kín trên Google Drive — xem qua vé dùng 1 lần
 import React, { useEffect, useRef, useState } from 'react';
-import { ask, Badge, Button, cx, Modal, toast, useAction } from '../../components/ui';
+import { createPortal } from 'react-dom';
+import { ask, Badge, Button, cx, Modal, toast, useAction, useKhoaCuon } from '../../components/ui';
 import { db } from '../../lib/sb';
 import { useApp } from '../../state';
 import { driveUploadMany, hdFile } from '../../lib/drive';
@@ -32,34 +33,34 @@ export function PdfViewer({ id, load, name: fname, title, sub, print, loading = 
   const box = useRef<HTMLDivElement>(null); const scroller = useRef<HTMLDivElement>(null);
   const [blob, setBlob] = useState<Blob | null>(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(true);
   const touch = useRef<number | null>(null);
-  useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', f);
-    const ov = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { window.removeEventListener('keydown', f); document.body.style.overflow = ov; }; }, []);
-  useEffect(() => { let alive = true; setBusy(true); setErr('');
+  useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
+  useKhoaCuon();
+  useEffect(() => { let alive = true; setBusy(true); setErr(''); setBlob(null);
     load().then(async b => { if (!alive) return; setBlob(b); if (box.current) await renderPdf(b, box.current, () => alive); })
       .catch(e => alive && setErr(e.message || String(e))).finally(() => alive && setBusy(false));
     return () => { alive = false; }; }, [id]);
   const share = async () => { if (!blob) return; const f = new File([blob], fname, { type: 'application/pdf' });
     if ((navigator as any).canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title: fname }); } catch { /* người dùng hủy */ } } else saveBlob(blob, fname); };
   const openTab = () => { if (!blob) return; const u = URL.createObjectURL(blob); const w = window.open(u, '_blank'); if (!w) saveBlob(blob, fname); setTimeout(() => URL.revokeObjectURL(u), 120000); };
-  return <div data-hd-viewer className="fixed inset-0 z-[60] flex flex-col bg-ink-900/95">
-    <div className="flex items-center gap-2 bg-white px-3 py-2 shadow sm:px-5" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}
+  // Vẽ thẳng vào body (không nằm trong dòng danh sách); vùng PDF luôn cuộn được ≥ 1px + overscroll-contain → kéo hết trang không lôi theo trang nền trên iPhone
+  return createPortal(<div data-hd-viewer className="fixed inset-0 z-[60] flex flex-col overflow-hidden overscroll-none bg-ink-900" onClick={e => e.stopPropagation()}>
+    <div className="flex shrink-0 touch-none items-center gap-2 bg-white px-3 py-2 shadow sm:px-5" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}
       onTouchStart={e => { touch.current = e.touches[0].clientY; }} onTouchEnd={e => { if (touch.current !== null && e.changedTouches[0].clientY - touch.current > 70) onClose(); touch.current = null; }}>
       <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{title}</div><div className="truncate text-[11px] text-ink-500">{sub}</div></div>
       <button className="flex h-10 shrink-0 items-center gap-1 rounded-xl bg-ink-900 px-4 text-sm font-bold text-white active:scale-95" onClick={onClose}>✕ Đóng</button>
     </div>
-    <div ref={scroller} className="min-h-0 flex-1 overflow-auto px-2 py-3 sm:px-6">
+    <div ref={scroller} data-cuon className="min-h-0 flex-1 overflow-auto overscroll-contain px-2 sm:px-6"><div className="min-h-[calc(100%+1px)] py-3">
       {busy && !blob && <div className="mt-20 text-center text-sm text-white/80">{loading}</div>}
       {err && <div className="mx-auto mt-10 max-w-md rounded-xl bg-red-50 p-4 text-sm text-red-800">{err}<div className="mt-3"><Button size="sm" onClick={onClose}>Đóng</Button></div></div>}
       <div ref={box} className="mx-auto max-w-4xl" />
-    </div>
-    <div className="flex flex-wrap items-center justify-center gap-2 bg-white px-3 py-2.5" style={{ paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom))' }}>
-      {isMobile() ? <Button disabled={!blob} onClick={share}>↗ Chia sẻ (Zalo…)</Button> : <Button disabled={!blob} onClick={openTab}>🖨 Mở / in PDF</Button>}
+    </div></div>
+    <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 bg-white px-3 py-2.5" style={{ paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom))' }}>
+      {isMobile() ? <Button disabled={!blob} onClick={share}>↗ Chia sẻ Zalo</Button> : <Button disabled={!blob} onClick={openTab}>🖨 Mở / in PDF</Button>}
       <Button disabled={!blob} onClick={() => blob && saveBlob(blob, fname)}>⬇ Tải về</Button>
       {isMobile() && print && <Button disabled={!blob} onClick={openTab}>🖨 In</Button>}
       {actions?.(blob)}
-      <Button className="sm:hidden" onClick={onClose}>Đóng</Button>
     </div>
-  </div>;
+  </div>, document.body);
 }
 
 // ============ Mục file trong chi tiết phiếu ============

@@ -31,7 +31,7 @@ test('mở .zip: giữ thư mục bên trong, không có thư mục thì lấy t
 });
 test('ngày xe trong tên, tên file gửi khách', () => {
   for (const [a, b] of [['APTHJ090_1012', '1012'], ['APTHJ079_10.11', '1011'], ['xe_1012APT', '1012'], ['Xe2012', '2012'], ['XE1711APT', '1711'], ['TK+CO APTHJ072_2310', '2310'], ['APTHJ081_1411 (1)', '1411'], ['CO + TỜ KHAI', '']]) assert.equal(ngayXe(a), b, a);
-  assert.equal(tenTkPdf({ so_hd: '00001275', buyer_name: 'CÔNG TY A/B' }), 'To_khai_HD1275_CÔNG TY A B.pdf');
+  assert.equal(tenTkPdf({ so_hd: '00001275', buyer_name: 'CÔNG TY A/B' }), 'To_khai_HD1275_CÔNG TY A B.pdf'); assert.equal(tenTkPdf({ so_hd: '00001275' }, true), 'To_khai_gop_HD1275.pdf');
 });
 test('file không phải tờ khai → báo lỗi rõ', () => { assert.throws(() => parseToKhai(new TextEncoder().encode('x'.repeat(600)).buffer as ArrayBuffer), /Không phải file Excel/); });
 const DIR = 'tests/fixtures/tokhai'; const xls = existsSync(DIR) ? readdirSync(DIR).filter(x => /\.xlsx?$/i.test(x)) : [];

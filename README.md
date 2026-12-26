@@ -620,3 +620,13 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - Màn hình up hiện **Khớp X/Y dòng của xe**: Y = số dòng hàng của xe trên ERP, X = số dòng tìm thấy đúng tên + SL trong tờ khai. Chưa đủ thì ghi rõ còn mấy dòng và cách xử lý.
 - Thiếu tờ thì ghi **số thứ tự tờ thiếu** (VD "Thiếu tờ 3/3"). File không phải tờ khai (bảng kê danh sách hàng) chỉ ghi chú xám, không còn là cảnh báo.
 - Chỉ đổi giao diện + bộ đọc file, không có migration. **Test:** `tests/tokhai.test.ts`.
+
+## Bản 82 — Tờ khai: 2 nút "Tờ khai" và "Gộp" (26/12/2026)
+
+- Hóa đơn của tôi → Đã ký, mỗi dòng có 2 nút, sale chọn theo yêu cầu của khách:
+  - **📑 Tờ khai** (nút to gấp 3): chỉ các trang có mặt hàng của hóa đơn, 1 mặt hàng = 1 trang. Đầu trang vẫn có số tờ khai, ngày đăng ký, cơ quan hải quan.
+  - **Gộp**: thêm 2 trang đầu của mỗi tờ khai (đơn vị nhập khẩu, ngày thông quan, tổng trị giá cả lô).
+- Dữ liệu chỉ tải khi bấm; bấm nút còn lại của cùng hóa đơn không tải lại. Không phải up lại tờ khai, không có migration.
+- Hóa đơn gộp nhiều đơn nằm trên nhiều xe: 1 file PDF gồm trang hàng của mọi xe, xếp theo ngày tờ khai; xe nào chưa có tờ khai thì nút báo số dòng còn thiếu.
+- **Test:** `supabase/tests/99zv_v82.sql` (hóa đơn 4 xe cùng tên hàng, cùng số lượng), `tests/tokhai.test.ts`, e2e tay `tests/e2e/v80.cjs`.
+- **Điện thoại:** khung xem tờ khai / hóa đơn không còn trôi theo khi kéo trên iPhone (ghim trang nền `useKhoaCuon`, khung vẽ thẳng vào `body`), nút Đóng luôn ở đầu màn hình, đóng xong danh sách đứng đúng chỗ cũ. Dòng hóa đơn tab Đã ký xếp lại theo khổ dọc, nút tờ khai rộng hết hàng.

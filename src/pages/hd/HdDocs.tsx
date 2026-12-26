@@ -143,7 +143,7 @@ export function DocBtns({ v, st, onChanged, compact }: { v: { id: string; buyer_
   const acc = useIsAcc(); const [hoSo, setHoSo] = useState(false); const [scanUp, setScanUp] = useState(false);
   const act = async (x: string, url: string | null = null) => { setMenu(false); try { await mark([v.id], x, [], url); toast.ok(x === 'gui' ? 'Đã đánh dấu: đã gửi khách' : x === 'ky' ? 'Đã lưu: hồ sơ có bản ký' : 'Đã bỏ đánh dấu'); refresh(); } catch (e: any) { toast.err(e); } };
   const s = own || null; const hs = hsOf(s); const isNt = info ? hasHdnt(info) : null;
-  return <div className={cx('flex flex-col gap-1.5', compact && 'w-[214px]')} onClick={e => e.stopPropagation()}>
+  return <div className={cx('flex flex-col gap-1.5', compact && 'w-full sm:w-[214px]')} onClick={e => e.stopPropagation()}>
     <div className="flex items-center gap-1.5">
       <Tile k="ddh" busy={!!d.busy} done={s?.tai?.ddh} onClick={() => one('ddh')} />
       <Tile k="bbgn" busy={!!d.busy} done={s?.tai?.bbgn} onClick={() => one('bbgn')} />

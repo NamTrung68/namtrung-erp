@@ -121,6 +121,15 @@ export function Loading({ text = 'Đang tải…' }: { text?: string }) {
 export function Empty({ children = 'Chưa có dữ liệu' }: { children?: React.ReactNode }) {
   return <div className="p-8 text-center text-sm text-ink-400">{children}</div>;
 }
+// Bản 82: khóa cuộn trang nền khi mở khung toàn màn hình. iOS bỏ qua overflow:hidden của body → phải ghim body bằng position:fixed rồi trả lại vị trí cuộn khi đóng
+let khoa = 0, khoaY = 0;
+export function useKhoaCuon() {
+  useEffect(() => {
+    const b = document.body.style;
+    if (!khoa++) { (document.activeElement as HTMLElement | null)?.blur?.(); khoaY = window.scrollY; Object.assign(b, { position: 'fixed', top: -khoaY + 'px', left: '0', right: '0', width: '100%', overflow: 'hidden' }); }
+    return () => { if (--khoa) return; Object.assign(b, { position: '', top: '', left: '', right: '', width: '', overflow: '' }); window.scrollTo(0, khoaY); };
+  }, []);
+}
 export function Modal({ open, onClose, title, children, footer, size = 'md' }: { open: boolean; onClose: () => void; title: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl' }) {
   useEffect(() => { if (!open) return; const f = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [open, onClose]);
   if (!open) return null;
