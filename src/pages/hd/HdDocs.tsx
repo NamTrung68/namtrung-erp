@@ -199,7 +199,7 @@ export function DocsBar({ rows, sel, setSel, onChanged, onShip }: { rows: any[];
       <span className="text-sm">{ICON[k][0]}</span>{DOC_NAME[k]}{k === 'hdmb' ? ' (chưa ký HĐNT)' : k === 'hdnt' ? ' (1 bản/khách)' : ''}{kinds.includes(k) ? ' ✓' : ''}</button>)}
     <button onClick={togPdf} title="HĐ đã ký (PDF) — lấy từ Drive / tự tải từ meInvoice theo mã tra cứu" className={cx('flex items-center gap-1 rounded-full border px-2.5 py-1 font-semibold', withPdf ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-ink-200 text-ink-400')}>
       <span className="text-sm">📄</span>HĐ đã ký (PDF){withPdf ? ' ✓' : ''}</button>
-    <div className="ml-auto flex items-center gap-2">
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
       {acc && <Button size="sm" disabled={!ids.length} loading={busy} title="Đánh dấu đã cất bản cứng (ghi vị trí tủ / bìa) cho các HĐ đã chọn" onClick={() => run(async () => {
         const vt = await ask({ title: `Cất bản cứng · ${ids.length} HĐ`, message: 'Ghi vị trí để lần sau tìm nhanh.', input: { label: 'Vị trí cất', placeholder: 'VD: Tủ 1 · Bìa T11/2026', required: true }, ok: 'Lưu' }); if (!vt) return;
         const n = await db.rpc<number>('out_doc_cung', { p_ids: ids, p_vi_tri: vt, p_undo: false }); toast.ok(`Đã ghi ${n} HĐ: cất bản cứng tại ${vt}`); onChanged?.(); })}>🗄 Cất bản cứng</Button>}

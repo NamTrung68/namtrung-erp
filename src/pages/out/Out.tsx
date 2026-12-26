@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { PnCompare } from '../hd/PnCheck';
 import { MstCheck, MstChip } from '../../components/MstCheck';
 import { DocBtns, KyBtn } from '../hd/HdDocs';
+import { TkBtn } from '../hd/ToKhai';
 import { mstLevel, PROVIDER, type MstResult } from '../../lib/mst';
 import { Layout } from '../../components/Layout';
 import { Badge, Button, Card, cx, Empty, Field, Input, Loading, Modal, Select, Stat, StatusChips, Table, Tabs, Td, Textarea, ask, toast, useAction, useLoad } from '../../components/ui';
@@ -590,7 +591,7 @@ export function InvoiceDetail({ id, acc, onClose, onChanged }: { id: string; acc
     <HdFilesSection v={v} files={fl} acc={acc} onChanged={done} />
     <MisaBox v={v} acc={acc} onChanged={done} />
     {s === 'da_ky' && v.ma_tra_cuu && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">Đã ký{v.so_hd ? <> HĐ số <b>{v.so_hd}</b></> : ''}{v.ngay_hd ? ' ngày ' + fmtDate(v.ngay_hd) : ''} · Mã tra cứu <TraCuu ma={v.ma_tra_cuu} /> <span className="text-xs text-emerald-700">bấm mã để xem HĐ</span> <KyBtn v={v} /></div>}
-    {s === 'da_ky' && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-ink-200 px-3 py-2 text-sm"><b>Chứng từ kèm HĐ:</b><DocBtns v={v} /></div>}
+    {s === 'da_ky' && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-ink-200 px-3 py-2 text-sm"><b>Chứng từ kèm HĐ:</b><DocBtns v={v} /><TkBtn v={v} /></div>}
     {acc && ['xac_nhan_ky', 'da_ky'].includes(s) && <div className="mb-3"><SignBox v={v} onDone={done} /></div>}
     {s === 'da_ky' && !v.ma_tra_cuu && !fl.some(f => f.kind === 'ky') && <div className="mb-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">Đã ký HĐ số <b>{v.so_hd}</b> ngày {fmtDate(v.ngay_hd)} — kế toán đã gửi mail. Sale báo khách kiểm tra email.</div>}
     {s === 'da_nhap' && !fl.length && <div className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Phiếu chưa có PDF nháp từ MISA (phiếu sổ cũ). Kế toán tải PDF nháp lên để sale gửi khách.</div>}

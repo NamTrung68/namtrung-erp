@@ -24,34 +24,38 @@ export function FileBadge({ v }: { v: any }) {
 
 // ============ Màn xem toàn màn hình ============
 export function HdViewer({ file, title, onClose, actions }: { file: HdF; title: React.ReactNode; onClose: () => void; actions?: (blob: Blob | null) => React.ReactNode }) {
-  const a = useApp(); const box = useRef<HTMLDivElement>(null); const scroller = useRef<HTMLDivElement>(null);
+  const a = useApp();
+  return <PdfViewer id={file.id} load={() => hdFile(a.settings.drive, file.id)} name={file.file_name || fileLabel(file) + '.pdf'} title={title} sub={`${fileLabel(file)} · ${fmtDateTime(file.uploaded_at)}`} print={file.kind === 'ky'} onClose={onClose} actions={actions} />;
+}
+/** Xem PDF toàn màn hình (hóa đơn, tờ khai): tải về · in · chia sẻ Zalo trên điện thoại */
+export function PdfViewer({ id, load, name: fname, title, sub, print, loading = 'Đang tải hóa đơn…', onClose, actions }: { id: string; load: () => Promise<Blob>; name: string; title: React.ReactNode; sub?: React.ReactNode; print?: boolean; loading?: string; onClose: () => void; actions?: (blob: Blob | null) => React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null); const scroller = useRef<HTMLDivElement>(null);
   const [blob, setBlob] = useState<Blob | null>(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(true);
   const touch = useRef<number | null>(null);
   useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', f);
     const ov = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { window.removeEventListener('keydown', f); document.body.style.overflow = ov; }; }, []);
   useEffect(() => { let alive = true; setBusy(true); setErr('');
-    hdFile(a.settings.drive, file.id).then(async b => { if (!alive) return; setBlob(b); if (box.current) await renderPdf(b, box.current, () => alive); })
+    load().then(async b => { if (!alive) return; setBlob(b); if (box.current) await renderPdf(b, box.current, () => alive); })
       .catch(e => alive && setErr(e.message || String(e))).finally(() => alive && setBusy(false));
-    return () => { alive = false; }; }, [file.id]);
-  const fname = file.file_name || fileLabel(file) + '.pdf';
+    return () => { alive = false; }; }, [id]);
   const share = async () => { if (!blob) return; const f = new File([blob], fname, { type: 'application/pdf' });
     if ((navigator as any).canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title: fname }); } catch { /* người dùng hủy */ } } else saveBlob(blob, fname); };
   const openTab = () => { if (!blob) return; const u = URL.createObjectURL(blob); const w = window.open(u, '_blank'); if (!w) saveBlob(blob, fname); setTimeout(() => URL.revokeObjectURL(u), 120000); };
   return <div data-hd-viewer className="fixed inset-0 z-[60] flex flex-col bg-ink-900/95">
     <div className="flex items-center gap-2 bg-white px-3 py-2 shadow sm:px-5" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}
       onTouchStart={e => { touch.current = e.touches[0].clientY; }} onTouchEnd={e => { if (touch.current !== null && e.changedTouches[0].clientY - touch.current > 70) onClose(); touch.current = null; }}>
-      <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{title}</div><div className="truncate text-[11px] text-ink-500">{fileLabel(file)} · {fmtDateTime(file.uploaded_at)}</div></div>
+      <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{title}</div><div className="truncate text-[11px] text-ink-500">{sub}</div></div>
       <button className="flex h-10 shrink-0 items-center gap-1 rounded-xl bg-ink-900 px-4 text-sm font-bold text-white active:scale-95" onClick={onClose}>✕ Đóng</button>
     </div>
     <div ref={scroller} className="min-h-0 flex-1 overflow-auto px-2 py-3 sm:px-6">
-      {busy && !blob && <div className="mt-20 text-center text-sm text-white/80">Đang tải hóa đơn…</div>}
+      {busy && !blob && <div className="mt-20 text-center text-sm text-white/80">{loading}</div>}
       {err && <div className="mx-auto mt-10 max-w-md rounded-xl bg-red-50 p-4 text-sm text-red-800">{err}<div className="mt-3"><Button size="sm" onClick={onClose}>Đóng</Button></div></div>}
       <div ref={box} className="mx-auto max-w-4xl" />
     </div>
     <div className="flex flex-wrap items-center justify-center gap-2 bg-white px-3 py-2.5" style={{ paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom))' }}>
       {isMobile() ? <Button disabled={!blob} onClick={share}>↗ Chia sẻ (Zalo…)</Button> : <Button disabled={!blob} onClick={openTab}>🖨 Mở / in PDF</Button>}
       <Button disabled={!blob} onClick={() => blob && saveBlob(blob, fname)}>⬇ Tải về</Button>
-      {isMobile() && file.kind === 'ky' && <Button disabled={!blob} onClick={openTab}>🖨 In</Button>}
+      {isMobile() && print && <Button disabled={!blob} onClick={openTab}>🖨 In</Button>}
       {actions?.(blob)}
       <Button className="sm:hidden" onClick={onClose}>Đóng</Button>
     </div>
