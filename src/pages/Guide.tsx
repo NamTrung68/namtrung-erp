@@ -173,7 +173,7 @@ Dòng bị chặn mà cần mở (có lý do chính đáng) → người đượ
 4. Up lại cùng số tờ khai (tờ khai sửa) → thay bản cũ.
 
 ### Sale làm
-[Hóa đơn của tôi](#/hd) → **Đã ký** → bấm **📑 Tờ khai** ở dòng hóa đơn: xem, tải PDF, chia sẻ Zalo. File chỉ gồm trang chung và trang hàng của đúng hóa đơn đó.
+[Hóa đơn của tôi](#/hd) → **Đã ký** → bấm **📑 Tờ khai** ở dòng hóa đơn: xem, tải PDF, chia sẻ Zalo. File chỉ gồm các trang có mặt hàng của hóa đơn đó. Hóa đơn gộp nhiều đơn, nhiều xe vẫn ra 1 file.
 
 > Nút màu xanh = đủ tờ khai. Màu vàng = còn thiếu dòng, chờ kế toán ghép. Màu xám = xe chưa có tờ khai.` },
 

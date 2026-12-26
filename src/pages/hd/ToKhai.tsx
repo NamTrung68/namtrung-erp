@@ -1,6 +1,6 @@
 // Bản 80 — Kho tờ khai hải quan (#/hd/to-khai, Kế toán / BGĐ / Admin) + nút "📑 Tờ khai" trên hóa đơn đã ký (Sale)
 //  · Up nguyên thư mục / nhiều file / .zip của từng xe → đọc ngay trên trình duyệt → tự nhận xe → lưu file gốc lên Drive → máy chủ ghép dòng
-//  · Sale bấm nút: máy chủ chỉ trả trang chung + trang hàng của phiếu đó, trình duyệt dựng PDF
+//  · Sale bấm nút: máy chủ chỉ trả trang hàng của phiếu đó (Bản 82: bỏ 2 trang chung), trình duyệt dựng PDF
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from '../../components/Layout';
 import { ask, Badge, Button, Card, cx, Empty, Input, Loading, Modal, Select, Table, Td, toast, useAction, useLoad } from '../../components/ui';
@@ -35,7 +35,7 @@ export function TkBtn({ v, st }: { v: { id: string; code?: string; so_hd?: strin
 function TkView({ v, s, onClose }: { v: any; s: TkSt; onClose: () => void }) {
   const du = s.co === s.n;
   return <PdfViewer id={'tk' + v.id} print loading="Đang dựng tờ khai…" name={tenTkPdf(v)} title={<>Tờ khai · {v.code} · {v.buyer_name}</>} sub={<>Số tờ khai {(s.tk || []).join(', ')}{du ? '' : <b className="text-amber-700"> · Còn thiếu: {thieu(s)}</b>}</>} onClose={onClose}
-    load={async () => { const r = await db.rpc<any>('tk_phieu', { p_invoice: v.id }); return tkPdf(r.phan, `Tờ khai hải quan ${(r.phan as any[]).map(x => x.so_tk).join(', ')}`); }} />;
+    load={async () => { const r = await db.rpc<any>('tk_phieu', { p_invoice: v.id }); return tkPdf((r.phan as any[]).map(x => ({ ...x, dau: [] })), `Tờ khai hải quan ${(r.phan as any[]).map(x => x.so_tk).join(', ')}`); }} />;
 }
 
 // ---------------- Kế toán: kho ----------------

@@ -31,7 +31,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
   await a.screenshot({ path: SHOTS + '/5-da-ky.png' });
   const code = sql("select code from out_invoices where code = 'RXHD00119'"); await a.fill('input[placeholder*="Tìm số HĐ"]', code); await a.waitForTimeout(500);
   await a.locator('button:has-text("📑 Tờ khai")').first().click(); await a.waitForSelector('[data-hd-viewer] canvas', { timeout: 20000 }); await a.waitForTimeout(1500);
-  ok(await a.locator('[data-hd-viewer] canvas').count() === 7, 'phiếu 3 dòng / 2 tờ khai → 7 trang'); await a.screenshot({ path: SHOTS + '/6-sale-xem.png' });
+  ok(await a.locator('[data-hd-viewer] canvas').count() === 3, 'phiếu 3 dòng / 2 tờ khai → đúng 3 trang hàng'); await a.screenshot({ path: SHOTS + '/6-sale-xem.png' });
   const [dl] = await Promise.all([a.waitForEvent('download'), a.click('[data-hd-viewer] button:has-text("Tải về")')]); fs.copyFileSync(await dl.path(), SHOTS + '/to-khai.pdf'); ok(/^To_khai_HD1275/.test(dl.suggestedFilename()), 'tên file: ' + dl.suggestedFilename());
   await a.goto(BASE + '#/hd/to-khai'); await a.waitForTimeout(600); ok(await a.locator('text=Bạn không có quyền').count() === 1, 'sale không vào được kho');
   const m = await login('a@nt.vn', { width: 390, height: 844 }); await m.goto(BASE + '#/hd?tab=ky'); await m.waitForSelector('button:has-text("📑 Tờ khai")'); await m.locator('button:has-text("📑 Tờ khai")').first().click(); await m.waitForSelector('[data-hd-viewer] canvas'); await m.waitForTimeout(800);
