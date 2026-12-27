@@ -37,8 +37,8 @@ select id as pn36 from public.out_buyers where username = 'khv36' \gset
 select pg_temp.as_user('a@nt.vn'); set role authenticated;
 select pg_temp.err(format('select public.out_buyer_save(%L, %L)', :'pnlac', '{"username":"khongaicoV36","name":"X","tax_code":"0108195040"}'), 'không');
 select pg_temp.err($$select public.out_buyer_save(null, '{"username":"khongco_v36","name":"X","tax_code":"0108195040"}')$$, 'không phải khách bạn phụ trách');
-select public.out_buyer_save(null, '{"username":"khv36","name":"HKD PHỤ V36","tax_code":"038098020305"}');
-select pg_temp.check(public.out_buyer_delete(array(select id from public.out_buyers where username = 'khv36' and tax_code = '038098020305')) = 1, 'sale xóa pháp nhân chưa dùng');
+select public.out_buyer_save(null, '{"username":"khv36","name":"HKD PHỤ V36","tax_code":"038000000305"}');
+select pg_temp.check(public.out_buyer_delete(array(select id from public.out_buyers where username = 'khv36' and tax_code = '038000000305')) = 1, 'sale xóa pháp nhân chưa dùng');
 reset role;
 select pg_temp.as_user('b@nt.vn'); set role authenticated;
 select pg_temp.check(not exists(select 1 from jsonb_array_elements(public.out_buyers_page('{"limit":2000}')->'rows') x where x->>'username' = 'khv36'), 'sale khác không thấy');

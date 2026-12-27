@@ -6,7 +6,7 @@ const errors = []; const ok = (c, m) => { if (!c) errors.push('FAIL ' + m); };
 const sql = q => execSync(`psql -h /var/tmp/pg -p 5433 -U postgres -d nt_e2e -Atqc "${q.replace(/"/g, '\\"')}"`).toString().trim();
 (async () => {
   const A = sql("select id from profiles where email='a@nt.vn'"), B = sql("select id from profiles where email='b@nt.vn'");
-  sql("update profiles set sale_aliases = '{trungdv22}' where email = 'b@nt.vn'"); sql("update profiles set sale_aliases = '{huevt,Khơi Lê}' where email = 'a@nt.vn'");
+  sql("update profiles set sale_aliases = '{saleb22}' where email = 'b@nt.vn'"); sql("update profiles set sale_aliases = '{salee,An Lê}' where email = 'a@nt.vn'");
   sql(`insert into settings(key, value) values ('company', '{"name":"CÔNG TY TNHH NAM TRUNG","tax_code":"0100000000","address":"Hà Nội","hotline":"0900000000"}') on conflict (key) do update set value = excluded.value`);
   const T = sql("insert into acc_trucks(name, truck_date) values ('Xe E2E 14', current_date - 3) returning id");
   sql(`insert into acc_lines(truck_id, line_key, apt_stt, hh, ten_apt, sl_apt, dvt_apt, gia_nhap, gia_khach, gia_de_xuat, md, sale_id, luong, status, issues, bien_nt, due_at) values
@@ -69,7 +69,7 @@ const sql = q => execSync(`psql -h /var/tmp/pg -p 5433 -U postgres -d nt_e2e -At
     await kt.click('button:has-text("Nạp sổ Excel")'); await kt.waitForTimeout(400); await kt.locator(`${M} input[type=file]`).first().setInputFiles(so);
     await kt.click('button:has-text("Đọc file")'); await kt.waitForTimeout(3000); await kt.locator(M).locator('button:has-text("Lưu")').click(); await kt.waitForTimeout(15000);
     ok(sql("select count(*) from out_invoices where legacy") === leg.split('|')[0], 'nạp lại không tạo trùng phiếu');
-    // Sale B (trungdv22) lập phiếu từ 2 dòng còn tồn
+    // Sale B (saleb22) lập phiếu từ 2 dòng còn tồn
     const sb = await login('b@nt.vn', { width: 1366, height: 900 });
     const freeIds = sql(`select string_agg(ma_hang, ',') from (select ma_hang from out_items_v where sale_id='${B}' and ton > 0 order by stt_so limit 2) x`);
     console.log('B items to invoice:', freeIds);

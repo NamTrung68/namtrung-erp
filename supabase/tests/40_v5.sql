@@ -15,20 +15,20 @@ select pg_temp.as_user('namtrung20266@gmail.com'); set role authenticated;
 select pg_temp.check((select count(*) from public.backup_list()) >= 1, 'admin xem danh sách sao lưu');
 reset role;
 do $$ declare s text; old text; begin
-  select contact_name into old from public.customers where phone_norm = '0888886812';
+  select contact_name into old from public.customers where phone_norm = '0888000812';
   perform pg_sleep(1.1); s := public.backup_create('test');
-  update public.customers set note = 'SỬA NHẦM' where phone_norm = '0888886812';
+  update public.customers set note = 'SỬA NHẦM' where phone_norm = '0888000812';
   perform public.backup_restore_table(s, 'customers');
-  if (select note from public.customers where phone_norm = '0888886812') is not distinct from 'SỬA NHẦM' then raise exception 'FAIL: khôi phục không ghi đè'; end if;
+  if (select note from public.customers where phone_norm = '0888000812') is not distinct from 'SỬA NHẦM' then raise exception 'FAIL: khôi phục không ghi đè'; end if;
 end $$;
 
 -- Nhập khách theo file hệ thống
 select pg_temp.as_user('namtrung20266@gmail.com'); set role authenticated;
 select pg_temp.check((public.import_customers('[
- {"sys_username":"tasinamtrungcn","sys_code":"NT7785","last_name":"Nguyễn","first_name":"Trang","phone":"0988267290","tax_code":"038187013112","company_name":"Nguyễn Thị Thùy Trang","sys_warehouse":"Kho HCM","sale":"Sale B","first_order_date":"2026-10-07","last_order_date":"2026-10-17","salutation":"Bà","legal_rep":"Nguyễn Thị Thùy Trang"},
+ {"sys_username":"khachnhapcn","sys_code":"NT7785","last_name":"Nguyễn","first_name":"Trang","phone":"0988000290","tax_code":"038100000112","company_name":"Nguyễn Thị Mẫu Sáu","sys_warehouse":"Kho HCM","sale":"Sale B","first_order_date":"2026-10-07","last_order_date":"2026-10-17","salutation":"Bà","legal_rep":"Nguyễn Thị Mẫu Sáu"},
  {"sys_username":"khachlon","sys_code":"NT0001","last_name":"Khách","first_name":"Lớn","company_name":"Công ty TNHH Lớn"}
 ]'::jsonb, true)->>'created')::int = 2, 'tạo 2 khách (1 không SĐT, MST 12 số)');
-select pg_temp.check((select tax_code = '038187013112' and sys_first_order_date = '2026-10-07' and sys_warehouse = 'Kho HCM' and created_by is null from public.customers where sys_code = 'NT7785'), 'lưu đủ trường, không tính KPI KH mới');
+select pg_temp.check((select tax_code = '038100000112' and sys_first_order_date = '2026-10-07' and sys_warehouse = 'Kho HCM' and created_by is null from public.customers where sys_code = 'NT7785'), 'lưu đủ trường, không tính KPI KH mới');
 select pg_temp.check((select phone_norm is null from public.customers where sys_username = 'khachlon'), 'khách không SĐT');
 select pg_temp.check((public.import_customers('[{"sys_username":"KhachLon","last_order_date":"2026-10-20"}]'::jsonb, false)->>'updated')::int = 1, 'khớp theo username');
 reset role;

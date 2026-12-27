@@ -5,7 +5,7 @@ begin perform set_config('request.jwt.claim.sub', coalesce((select id::text from
 create or replace function pg_temp.check(p boolean, p_msg text) returns void language plpgsql as $$
 begin if p is not true then raise exception 'FAIL: %', p_msg; end if; end $$;
 grant execute on all functions in schema pg_temp to authenticated;
-select pg_temp.check(app.pn_ten_sach('HỘ KINH DOANH SHOP HOÀI VŨ Đại diện: Ông Châu Nguyễn Hoài Vũ') = 'HỘ KINH DOANH SHOP HOÀI VŨ', 'bỏ "Đại diện:"');
+select pg_temp.check(app.pn_ten_sach('HỘ KINH DOANH SHOP MẪU HAI Đại diện: Ông Châu Văn Mẫu') = 'HỘ KINH DOANH SHOP MẪU HAI', 'bỏ "Đại diện:"');
 select pg_temp.check(app.pn_ten_sach('CÔNG TY TNHH ĐẠI DIỆN THƯƠNG MẠI') = 'CÔNG TY TNHH ĐẠI DIỆN THƯƠNG MẠI', 'không cắt chữ "đại diện" trong tên');
 select pg_temp.check(app.pn_dc_sach('ĐIA CHI : 49 ĐƯỜNG SỐ 7') = '49 ĐƯỜNG SỐ 7' and app.pn_dc_sach('Địa chỉ: Số 49') = 'Số 49', 'bỏ "Địa chỉ:"');
 select pg_temp.check(app.ten_norm('CÔNG TY TNHH THIẾT BỊ ĐIỆN-TỰ ĐỘNG HÓA') = app.ten_norm('Công Ty TNHH Thiết Bị Điện - Tự Động Hóa'), 'tên bỏ qua dấu gạch');

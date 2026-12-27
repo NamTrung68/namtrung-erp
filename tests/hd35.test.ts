@@ -47,7 +47,7 @@ test('kiểm tra MST', () => {
   assert.equal(mstChecksum('0101248141'), true);      // FPT
   assert.equal(mstChecksum('0101248142'), false);
   assert.equal(mstChecksum('0101248141-001'), true);
-  assert.equal(mstChecksum('038098020305'), null);    // CCCD 12 số: không có số kiểm tra
+  assert.equal(mstChecksum('038000000305'), null);    // CCCD 12 số: không có số kiểm tra
   assert.deepEqual(localWarnings('0108195040'), []);
   assert.match(localWarnings('0108195041')[0], /sai số kiểm tra/);
   assert.match(localWarnings('12345')[0], /10 số/);
@@ -55,9 +55,9 @@ test('kiểm tra MST', () => {
   assert.equal(nameDiff('Công ty ABC', 'Công ty XYZ'), true);
 });
 
-const INV: DocInv = { id: 'x', code: 'XHD00012', so_hd: '00002759', ngay_hd: '2026-11-07', buyer_name: 'HỘ KINH DOANH JIN VPP & QUÀ TẶNG', tax_code: '038098020305',
+const INV: DocInv = { id: 'x', code: 'XHD00012', so_hd: '00002759', ngay_hd: '2026-11-07', buyer_name: 'HỘ KINH DOANH MẪU VPP & QUÀ TẶNG', tax_code: '038000000305',
   address: 'Số 352 Bà Triệu, Hậu Lộc, Thanh Hóa', payment: 'TM/CK',
-  buyer: { id: 'b', dai_dien: 'Ông Trương Văn Dương', chuc_vu: 'Chủ hộ kinh doanh', ma_hdnt: null, ngay_hdnt: null },
+  buyer: { id: 'b', dai_dien: 'Ông Nguyễn Văn Mẫu', chuc_vu: 'Chủ hộ kinh doanh', ma_hdnt: null, ngay_hdnt: null },
   lines: [{ ten: 'Móc khóa <quả bóng>', dvt: 'Cái', sl: 400, don_gia: 2000, vat: 0.08 }, { ten: 'Bình nước', dvt: 'Chiếc', sl: 10, don_gia: 55000, vat: 0.1 }] };
 
 test('biến bộ chứng từ', () => {
@@ -89,10 +89,10 @@ test('điền mẫu Word thật (public/mau-hd)', async () => {
     const xml = new TextDecoder().decode(files.get('word/document.xml')!);
     const out = fillXml(xml, k === 'hdnt' ? nt : INV, k); const text = out.replace(/<[^>]+>/g, '');
     assert.ok(!/\{\{\w+\}\}/.test(out), `${k}: còn chỗ trống chưa điền`);
-    assert.ok(text.includes('HỘ KINH DOANH JIN VPP &amp; QUÀ TẶNG'), `${k}: tên khách`);
-    assert.ok(!text.includes('JIN VPP PHỤ KIỆN'), `${k}: còn tên khách mẫu`);
+    assert.ok(text.includes('HỘ KINH DOANH MẪU VPP &amp; QUÀ TẶNG'), `${k}: tên khách`);
+    assert.ok(!text.includes('MẪU VPP PHỤ KIỆN'), `${k}: còn tên khách mẫu`);
     if (k === 'ddh') { assert.ok(text.includes('Bình nước') && text.includes('THUẾ GTGT 10%') && text.includes('THUẾ GTGT 8%') && text.includes('2759')); assert.ok(text.includes('Móc khóa &lt;quả bóng&gt;')); }
-    if (k === 'bbgn') assert.ok(text.includes('Ông Trương Văn Dương') && text.includes('07 tháng 11 năm 2026') && text.includes('HĐMBHH/NT/2759'));
+    if (k === 'bbgn') assert.ok(text.includes('Ông Nguyễn Văn Mẫu') && text.includes('07 tháng 11 năm 2026') && text.includes('HĐMBHH/NT/2759'));
     if (k === 'hdnt') assert.ok(text.includes('28 tháng 08 năm 2026'));
     if (OUT) { const z = await makeZip(Array.from(files.entries()).map(([name, d]) => ({ name, data: new Blob([name === 'word/document.xml' ? new TextEncoder().encode(out) : d]) })));
       writeFileSync(`${OUT}/${k}.docx`, Buffer.from(await z.arrayBuffer())); }

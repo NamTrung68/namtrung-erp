@@ -8,15 +8,15 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   sql(`insert into public.invites(email, full_name, roles, job_level) values ('cskh@nt.vn','Nguyễn CSKH','{cskh}','nhan_vien')`);
   sql(`insert into auth.users(email) values ('cskh@nt.vn')`);
   const A = sql("select id from profiles where email='a@nt.vn'"); const B = sql("select id from profiles where email='b@nt.vn'"); const CS = sql("select id from profiles where email='cskh@nt.vn'");
-  // dòng HĐ username thiếu số 0 → hồ sơ khách 0906099063 → tự gắn
-  sql(`insert into out_items(ma_hang, part, ten, dvt, vat, sl_nhap, dg_nhap, md, sale_id, username, so_hd_vao) values ('HH00001-2899-2026', 1, 'Công tắc điều khiển', 'Chiếc', 0.08, 120, 250000, 'MD2461', '${A}', '906099063', '2899')`);
+  // dòng HĐ username thiếu số 0 → hồ sơ khách 0906000063 → tự gắn
+  sql(`insert into out_items(ma_hang, part, ten, dvt, vat, sl_nhap, dg_nhap, md, sale_id, username, so_hd_vao) values ('HH00001-2899-2026', 1, 'Công tắc điều khiển', 'Chiếc', 0.08, 120, 250000, 'MD2461', '${A}', '906000063', '2899')`);
   sql(`insert into customers(code, contact_name, phone, customer_type, source, owner_id, sys_username) values
-    ('KH28A', 'Khách của A', '+84 912 000 281', 'nha_buon', 'tu_tim_zalo', '${A}', '0906099063'),
+    ('KH28A', 'Khách của A', '+84 912 000 281', 'nha_buon', 'tu_tim_zalo', '${A}', '0906000063'),
     ('KH28B', 'Khách của B', '+84 912 000 282', 'nha_buon', 'tu_tim_zalo', '${B}', 'khachb')`);
   sql(`insert into acc_trucks(id, name) values ('00000000-0000-0000-0028-00000000e001', 'Xe e2e 28');
     insert into acc_lines(id, truck_id, line_key, luong, status, level, sale_id, md, apt_stt, hh, ten_apt, gia_nhap, gia_ap_dung, gia_khach, bien_nt, gia_de_xuat, sl_apt, issues)
     values ('00000000-0000-0000-0028-00000000e0a1', '00000000-0000-0000-0028-00000000e001', 'E1', 'A', 'ok', 3, '${A}', 'MD2801', 1, 'HH001', 'Bình giữ nhiệt inox', 1000, 1000, 1050, 0.05, 1019, 10, '{}')`);
-  ok(sql("select username || '|' || (customer_id is not null) from out_items where ma_hang='HH00001-2899-2026'") === '0906099063|true', 'username SĐT mất số 0 → chuẩn hóa + tự gắn khách');
+  ok(sql("select username || '|' || (customer_id is not null) from out_items where ma_hang='HH00001-2899-2026'") === '0906000063|true', 'username SĐT mất số 0 → chuẩn hóa + tự gắn khách');
 
   const browser = await chromium.launch();
   const login = async (email, viewport = { width: 1440, height: 900 }) => {

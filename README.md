@@ -630,3 +630,19 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - Hóa đơn gộp nhiều đơn nằm trên nhiều xe: 1 file PDF gồm trang hàng của mọi xe, xếp theo ngày tờ khai; xe nào chưa có tờ khai thì nút báo số dòng còn thiếu.
 - **Test:** `supabase/tests/99zv_v82.sql` (hóa đơn 4 xe cùng tên hàng, cùng số lượng), `tests/tokhai.test.ts`, e2e tay `tests/e2e/v80.cjs`.
 - **Điện thoại:** khung xem tờ khai / hóa đơn không còn trôi theo khi kéo trên iPhone (ghim trang nền `useKhoaCuon`, khung vẽ thẳng vào `body`), nút Đóng luôn ở đầu màn hình, đóng xong danh sách đứng đúng chỗ cũ. Dòng hóa đơn tab Đã ký xếp lại theo khổ dọc, nút tờ khai rộng hết hàng.
+
+## Bản 83 — Bảo mật: chặn người chưa đăng nhập, thay dữ liệu thật trong file kiểm thử (27/12/2026)
+
+- **Lỗ hổng:** repo công khai, `public/config.js` có địa chỉ máy chủ + khóa publishable (khóa này vốn công khai). Nhưng các bản trước chỉ `grant … to authenticated` mà không `revoke … from public, anon`, nên **người chưa đăng nhập gọi được hơn 100 hàm**. Phần lớn hàm tự kiểm quyền; 3 hàm trả dữ liệu cho người lạ:
+  - `out_md_lookup`: nhập mã đơn (MD0001, MD0002…) → username, tên khách, giá khách.
+  - `out_buyer_lookup`: nhập MST → tên, địa chỉ, email đơn vị nhận HĐ.
+  - `out_buyers_for`: nhập username → pháp nhân của khách.
+- **Sửa (migration `0082_v83.sql`):**
+  - Mọi hàm schema `public`: thu quyền của PUBLIC + anon; vai trò nào đang dùng được (authenticated, service_role) thì cấp lại đích danh → người đăng nhập và Edge Functions dùng như cũ. Anon chỉ còn 4 hàm: `login_content` (màn hình đăng nhập), `backup_tables`, `backup_page`, `drive_redeem` (Apps Script, tự kiểm mã sao lưu 48 ký tự).
+  - Thu mọi quyền của anon trên bảng / view / sequence `public`; hàm / bảng tạo sau không tự cấp cho anon nữa.
+  - 3 hàm trên tự kiểm thêm "đang đăng nhập + tài khoản hoạt động".
+  - Kho `quote-images`, `branding`: người lạ không liệt kê được file nữa; ảnh vẫn hiện qua link công khai như cũ.
+- **Quy ước từ bản này:** hàm mới luôn `revoke all on function … from public, anon;` + `grant execute … to authenticated;`. Test `99zw_v83.sql` làm CI **báo lỗi** nếu có hàm `public` anon gọi được (ngoài 4 hàm trên) hoặc anon còn quyền trên bảng.
+- **Dữ liệu thật trong file kiểm thử / mẫu:** thay bằng dữ liệu giả cùng định dạng: số CCCD / MST cá nhân, số điện thoại, username khách, tên hộ kinh doanh, tên và tài khoản sale. Test đối soát xe 25/10 (file mẫu ngoài repo) đọc bảng tên sale ↔ tài khoản từ `tests/fixtures/xe2510.json` (`sale_map`, `sale_accs`) thay vì ghi trong code.
+  - **Chưa xử lý:** migration cũ (`0007_seed`, `0016_v10`, `0019_v12`) và `setup.sql` vẫn còn email Admin, tên / tài khoản sale; theo quy ước không sửa migration cũ. Dữ liệu cũ vẫn nằm trong **lịch sử git**: muốn xóa hẳn phải viết lại lịch sử repo (việc riêng, cần quyết định riêng).
+- **Test:** `supabase/tests/99zw_v83.sql`; toàn bộ `npm test` + `db:test` chạy lại với dữ liệu giả.

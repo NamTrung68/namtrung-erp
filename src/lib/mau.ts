@@ -7,18 +7,18 @@ export const TPL_APT: any[][] = [
   ['', '', '', '', '', '', '', '', '', '', '', '', '', 'Tổng SL', '', '', '', '', '', '', 'Tổng tiền'],
   ['STT', 'Mã hàng', 'Cân', 'm3', '', '', 'Đơn hàng', 'Sale', '', '', 'MÃ KHAI BÁO', 'Mã hàng ', 'Tên hàng (mô tả chi tiết)', 'Lượng', 'ĐVT', 'Đơn giá tính thuế', 'TS NK(%)', 'TS MT', 'Đơn giá bán',
     'Thuế suất VAT(%)', 'Thành tiền', 'TIỀN VAT', 'Thành tiền thanh toán', 'NOTE', 'KT phản hồi'],
-  [52, 'APT102348-22HN', 'DH5818', 'khoile', '', '', 'DH5818', 'khoile', 'MD2415', '', 'MD2415-2', 'HH10015', 'Giá đỡ cắm hoa bằng nhựa, 2 đầu vuông, KT: (7.5*7.5*16)cm, mới 100%', 1500, 'Cái', '', 0, '', 1746, 0.08, 2619000, 209520, 2828520, '', ''],
+  [52, 'APT102348-22HN', 'DH5818', 'salea', '', '', 'DH5818', 'salea', 'MD2415', '', 'MD2415-2', 'HH10015', 'Giá đỡ cắm hoa bằng nhựa, 2 đầu vuông, KT: (7.5*7.5*16)cm, mới 100%', 1500, 'Cái', '', 0, '', 1746, 0.08, 2619000, 209520, 2828520, '', ''],
   [53, '', '', '', '', '', '', '', '', '', 'MD2415-3', 'HH10016', 'Đồ trang trí cắm hoa (cốt cắm hoa) bằng nhựa, cao 31cm, mới 100%', 760, 'Cái', '', 0, '', 5820, 0.08, 4423200, 353856, 4777056, '', ''],
-  [69, 'APT102430-1HN', 'DH5814', 'trungdv22', '', '', 'DH5814', 'trungdv22', 'MD2411', '', 'MD2411-1', 'HH10039', 'Túi xách bỉm sữa (túi mẹ và bé), vải polyester, mới 100%', 110, 'Cái', '', 0, '', 94232, 0.08, 10365520, 829242, 11194762, '', ''],
+  [69, 'APT102430-1HN', 'DH5814', 'saleb22', '', '', 'DH5814', 'saleb22', 'MD2411', '', 'MD2411-1', 'HH10039', 'Túi xách bỉm sữa (túi mẹ và bé), vải polyester, mới 100%', 110, 'Cái', '', 0, '', 94232, 0.08, 10365520, 829242, 11194762, '', ''],
 ];
 /** File xe xuất từ hệ thống NamtrungLog. Bắt buộc: ID ĐƠN, USERNAME KHÁCH, SALE, MÃ KHAI BÁO, Tên KHAI BÁO, SỐ LƯỢNG, DVT, GIÁ TRÊN TỜ KHAI (= giá xuất khách) */
 export const TPL_XE: any[][] = [
   ['NẠP KHI KÊ KHAI', '', '', '', '', 'HỆ THỐNG ĐÃ CÓ (THEO ĐƠN)'],
   ['HÌNH ẢNH HÀNG HÓA', 'THƯƠNG HIỆU', 'ID ĐƠN', 'USERNAME KHÁCH', 'SALE', 'MÃ KHAI BÁO', 'Tên KHAI BÁO KH yêu cầu', 'HS Code', 'SỐ KIỆN', 'SỐ LƯỢNG', 'DVT', 'GIÁ TRÊN TỜ KHAI',
     'MÃ VẬN ĐƠN', 'TÊN NHÀ CUNG CẤP', 'THUẾ NK', 'VAT'],
-  ['', 'Không hiệu', 'MD2415', 'thuyvuvu', 'Lê Thị Minh Khơi', 'MD2415-2', 'Giá đỡ cắm hoa bằng nhựa, 2 đầu vuông', '39264000', 22, 1500, 'Cái', 1800, 's71555357079', 'WEN\'AN SHENGHAI PLASTIC', 0, 8],
-  ['', 'Không hiệu', 'MD2415', 'thuyvuvu', 'Lê Thị Minh Khơi', 'MD2415-3', 'Đồ trang trí cắm hoa bằng nhựa, cao 31cm', '39264000', '', 760, 'Cái', 6000, '', '', 0, 8],
-  ['', 'Không hiệu', 'MD2411', 'duongtra', 'Đỗ Văn Trung', 'MD2411-1', 'Túi xách bỉm sữa (túi mẹ và bé)', '42029290', 1, 110, 'PCE', 97000, '999641920', '', 0, 8],
+  ['', 'Không hiệu', 'MD2415', 'khachmau04', 'Lê Thị Minh An', 'MD2415-2', 'Giá đỡ cắm hoa bằng nhựa, 2 đầu vuông', '39264000', 22, 1500, 'Cái', 1800, 's71555357079', 'WEN\'AN SHENGHAI PLASTIC', 0, 8],
+  ['', 'Không hiệu', 'MD2415', 'khachmau04', 'Lê Thị Minh An', 'MD2415-3', 'Đồ trang trí cắm hoa bằng nhựa, cao 31cm', '39264000', '', 760, 'Cái', 6000, '', '', 0, 8],
+  ['', 'Không hiệu', 'MD2411', 'khachmau03', 'Đỗ Văn Bê', 'MD2411-1', 'Túi xách bỉm sữa (túi mẹ và bé)', '42029290', 1, 110, 'PCE', 97000, '999641920', '', 0, 8],
 ];
 /** HĐ chính thức APT xuất Nam Trung (sổ nhập kế toán). Bắt buộc: Mã hàng (mã MISA), Tên hàng hoá, Số lượng nhập, Đơn giá nhập, Số hóa đơn */
 export const TPL_HD: any[][] = [
@@ -34,15 +34,15 @@ export type MauKind = 'apt' | 'xe' | 'hd' | 'buyers' | 'orders' | 'ton' | 'tong'
 export const TPL_TONG: any[][] = [
   ['STT', 'Mã hàng APT (kiện)', 'Đơn hàng', 'Sale', 'Mã đơn (MD)', 'Mã khai báo', 'Username khách', 'Mã hàng HH', 'Tên hàng (mô tả chi tiết)', 'Lượng', 'ĐVT', 'TS NK(%)', 'TS MT',
     'Đơn giá bán (APT)', 'Giá xuất khách', 'Mã HS (TKN)', 'Số lượng hệ thống', 'Thuế NK Khaibao', 'Thuế VAT (%)', 'Thành tiền', 'Tiền VAT', 'Thành tiền thanh toán', 'NOTE'],
-  [1, 'APT102348-22HN', 'DH5818', 'khoile', 'MD2415', 'MD2415-2', 'thuyvuvu', 'HH10015', 'Giá đỡ cắm hoa bằng nhựa, 2 đầu vuông, KT: (7.5*7.5*16)cm, mới 100%', 1500, 'Cái', 0, '', 1746, 1800, '39264000', 1500, 0, 0.08, 2619000, 209520, 2828520, ''],
-  [2, 'APT102348-22HN', 'DH5818', 'khoile', 'MD2415', 'MD2415-3', 'thuyvuvu', 'HH10016', 'Đồ trang trí cắm hoa (cốt cắm hoa) bằng nhựa, cao 31cm, mới 100%', 760, 'Cái', 0, '', 5820, 6000, '39264000', 760, 0, 0.08, 4423200, 353856, 4777056, ''],
-  [3, 'APT102430-1HN', 'DH5814', 'trungdv22', 'MD2411', 'MD2411-1', 'duongtra', 'HH10039', 'Túi xách bỉm sữa (túi mẹ và bé), vải polyester, mới 100%', 110, 'Cái', 0, '', 94232, 97000, '42029290', 110, 0, 0.08, 10365520, 829242, 11194762, ''],
+  [1, 'APT102348-22HN', 'DH5818', 'salea', 'MD2415', 'MD2415-2', 'khachmau04', 'HH10015', 'Giá đỡ cắm hoa bằng nhựa, 2 đầu vuông, KT: (7.5*7.5*16)cm, mới 100%', 1500, 'Cái', 0, '', 1746, 1800, '39264000', 1500, 0, 0.08, 2619000, 209520, 2828520, ''],
+  [2, 'APT102348-22HN', 'DH5818', 'salea', 'MD2415', 'MD2415-3', 'khachmau04', 'HH10016', 'Đồ trang trí cắm hoa (cốt cắm hoa) bằng nhựa, cao 31cm, mới 100%', 760, 'Cái', 0, '', 5820, 6000, '39264000', 760, 0, 0.08, 4423200, 353856, 4777056, ''],
+  [3, 'APT102430-1HN', 'DH5814', 'saleb22', 'MD2411', 'MD2411-1', 'khachmau03', 'HH10039', 'Túi xách bỉm sữa (túi mẹ và bé), vải polyester, mới 100%', 110, 'Cái', 0, '', 94232, 97000, '42029290', 110, 0, 0.08, 10365520, 829242, 11194762, ''],
 ];
 /** Bản 51: HĐ tồn = cột HĐ chính thức APT + Mã đơn hàng, Tên sale (cột O), Username khách (cột P) — bản 78: đúng thứ tự file kế toán */
 export const TPL_HD_TON: any[][] = [
   [...TPL_HD[0], 'Mã đơn hàng', 'Tên sale', 'Username khách'],
-  [...TPL_HD[1], 'MD2638', 'Lê Thị Minh Khơi', 'manhhuynh'],
-  [...TPL_HD[2], 'MD2638', 'Lê Thị Minh Khơi', ''],
+  [...TPL_HD[1], 'MD2638', 'Lê Thị Minh An', 'khachmau05'],
+  [...TPL_HD[2], 'MD2638', 'Lê Thị Minh An', ''],
 ];
 export const MAU: Record<MauKind, { name: string; file: string; rows: any[][]; sheet: string; note: string; extra?: { sheet: string; rows: any[][] }[] }> = {
   apt: { name: 'Nháp HĐ APT', file: 'Mau_1_Nhap_HD_APT', rows: TPL_APT, sheet: 'Nhap APT', note: 'Cột bắt buộc: STT, MÃ KHAI BÁO, Tên hàng, Lượng, Đơn giá bán' },

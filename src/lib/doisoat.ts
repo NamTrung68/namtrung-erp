@@ -84,7 +84,7 @@ export const SYS_FLAG: Record<SysFlag, string> = {
   don_sai: 'Ô ID ĐƠN không phải số đơn — lấy đơn theo mã khai báo', user_la_don: 'USERNAME trùng số đơn (nghi lệch cột) — cần điền username đúng',
   thieu_user: 'Thiếu username khách — điền trước khi lưu',
 };
-/** Ô có dạng số đơn: 2689 · MD2689 · md 2689 (không nhận username lẫn số như tiendat2603) */
+/** Ô có dạng số đơn: 2689 · MD2689 · md 2689 (không nhận username lẫn số như khachso2603) */
 export const isDonCode = (v: any) => /^(MD)?\s*\d+(\.0+)?$/i.test(clean(v));
 /** Username trùng chính số đơn (2689 của MD2689) → dấu hiệu file xe lệch cột */
 export const khLaDon = (kh: any, md: any) => { const d = String(md || '').replace(/\D/g, '').replace(/^0+/, ''); return !!d && new RegExp(`^(MD)?\\s*0*${d}$`, 'i').test(clean(kh)); };

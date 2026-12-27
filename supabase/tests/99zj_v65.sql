@@ -36,9 +36,9 @@ select pg_temp.check(pg_temp.reply(pg_temp.dm('zc_la', 'Người lạ', 'xin ch�
 -- sai mã
 select pg_temp.check(pg_temp.reply(pg_temp.dm('zc_la', 'Người lạ', '000000')) like '❌ Mã không đúng%', 'sai mã');
 -- đúng mã (kèm chữ) → liên kết sale A
-select pg_temp.check(pg_temp.reply(pg_temp.dm('zc_a', 'Khơi Zalo', 'mã của em: ' || (select r->>'code' from c1))) like '✅ Đã liên kết Zalo với ERP: Sale A%', 'liên kết đúng mã');
+select pg_temp.check(pg_temp.reply(pg_temp.dm('zc_a', 'An Zalo', 'mã của em: ' || (select r->>'code' from c1))) like '✅ Đã liên kết Zalo với ERP: Sale A%', 'liên kết đúng mã');
 reset role;
-select pg_temp.check((select chat_id = 'zc_a' and zalo_name = 'Khơi Zalo' and "on" from public.zalo_links where profile_id = pg_temp.uid('a@nt.vn')), 'đã lưu liên kết');
+select pg_temp.check((select chat_id = 'zc_a' and zalo_name = 'An Zalo' and "on" from public.zalo_links where profile_id = pg_temp.uid('a@nt.vn')), 'đã lưu liên kết');
 select pg_temp.check(not exists(select 1 from app.zalo_codes where profile_id = pg_temp.uid('a@nt.vn')), 'mã dùng 1 lần');
 -- mã hết hạn
 select pg_temp.as_user('b@nt.vn'); set role authenticated; create temp table c2 as select public.zalo_link_code() r; grant select on c2 to service_role; reset role;
@@ -49,7 +49,7 @@ reset role;
 -- Zalo đã gắn với A không gắn được cho B
 select pg_temp.as_user('b@nt.vn'); set role authenticated; create temp table c3 as select public.zalo_link_code() r; grant select on c3 to service_role; reset role;
 set role service_role;
-select pg_temp.check(pg_temp.reply(pg_temp.dm('zc_a', 'Khơi Zalo', (select r->>'code' from c3))) like '⚠️ Zalo này đang liên kết với Sale A%', 'không gắn 1 Zalo cho 2 người');
+select pg_temp.check(pg_temp.reply(pg_temp.dm('zc_a', 'An Zalo', (select r->>'code' from c3))) like '⚠️ Zalo này đang liên kết với Sale A%', 'không gắn 1 Zalo cho 2 người');
 -- B liên kết Zalo riêng
 select pg_temp.dm('zc_b', 'B Zalo', (select r->>'code' from c3));
 reset role;
@@ -105,9 +105,9 @@ select app.notify(pg_temp.uid('a@nt.vn'), 'acc', 'Tin khi bị chặn', null, nu
 select pg_temp.check((select count(*) from public.zalo_outbox where text like '%Tin khi%' or text like '%Tin loại%') = 0, 'tắt / bỏ loại / bị chặn → không gửi');
 select pg_temp.as_user('namtrung20266@gmail.com'); set role authenticated; select public.zalo_admin_block(pg_temp.uid('a@nt.vn'), false); reset role;
 -- người dùng nhắn TẮT / BẬT cho bot
-set role service_role; select pg_temp.check(pg_temp.reply(pg_temp.dm('zc_a', 'Khơi Zalo', 'Tắt')) like '🔕%', 'nhắn TẮT'); reset role;
+set role service_role; select pg_temp.check(pg_temp.reply(pg_temp.dm('zc_a', 'An Zalo', 'Tắt')) like '🔕%', 'nhắn TẮT'); reset role;
 select pg_temp.check((select not "on" from public.zalo_links where chat_id = 'zc_a'), 'đã tắt qua Zalo');
-set role service_role; select pg_temp.dm('zc_a', 'Khơi Zalo', 'bật'); reset role;
+set role service_role; select pg_temp.dm('zc_a', 'An Zalo', 'bật'); reset role;
 select pg_temp.check((select "on" from public.zalo_links where chat_id = 'zc_a'), 'đã bật qua Zalo');
 -- lỗi Zalo không chặn thông báo ERP
 select pg_temp.check((select count(*) from public.notifications where title = 'Tin khi bị chặn') = 1, 'thông báo ERP vẫn có');

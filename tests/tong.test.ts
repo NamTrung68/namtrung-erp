@@ -6,7 +6,7 @@ import { TPL_TONG } from '../src/lib/mau';
 
 const H = TPL_TONG[0];
 const row = (o: Record<string, any>) => H.map(h => o[h] ?? '');
-const base = { 'Sale': 'khoile', 'Đơn hàng': 'DH6349', 'Mã hàng APT (kiện)': 'APT11858-75HN', 'ĐVT': 'Cái', 'Thuế VAT (%)': '8%', 'TS NK(%)': 0, 'Thuế NK Khaibao': 0 };
+const base = { 'Sale': 'salea', 'Đơn hàng': 'DH6349', 'Mã hàng APT (kiện)': 'APT11858-75HN', 'ĐVT': 'Cái', 'Thuế VAT (%)': '8%', 'TS NK(%)': 0, 'Thuế NK Khaibao': 0 };
 const run = (rows: any[][]) => { const t = parseTong([H, ...rows]); const r = reconcile(t.apt, t.sys, [], DEFAULT_ACC_CFG, s => s || null, t.pairs); applyTongChecks(r, t.extra); return { t, r }; };
 
 test('nhận tiêu đề file tổng, file mẫu đọc được', () => {
@@ -21,7 +21,7 @@ test('biên, SL hệ thống, hợp quy, xuất thẳng, thành tiền, trùng m
     // username ô trống, cùng đơn → lấy theo dòng trên; SL hệ thống lệch
     row({ ...base, STT: 2, 'Mã đơn (MD)': 'MD3039', 'Mã khai báo': 'MD3039-2', 'Tên hàng (mô tả chi tiết)': 'Hộp 4 ngăn', 'Lượng': 2400, 'Đơn giá bán (APT)': 1928, 'Giá xuất khách': 2000, 'Mã HS (TKN)': '39231090', 'Số lượng hệ thống': 2000, 'Thành tiền': 4627200 }),
     // biên 4,69% → cảnh báo + giá đề xuất
-    row({ ...base, STT: 3, Sale: 'trungdv22', 'Mã đơn (MD)': 'MD2996', 'Mã khai báo': 'MD2996-1', 'Username khách': 'ntthuy0405', 'Tên hàng (mô tả chi tiết)': 'Túi bao bì PP', 'Lượng': 3000, 'Đơn giá bán (APT)': 7670, 'Giá xuất khách': 8030, 'Mã HS (TKN)': '39232990', 'Số lượng hệ thống': 3000, 'Thành tiền': 1 }),
+    row({ ...base, STT: 3, Sale: 'saleb22', 'Mã đơn (MD)': 'MD2996', 'Mã khai báo': 'MD2996-1', 'Username khách': 'khachmau0405', 'Tên hàng (mô tả chi tiết)': 'Túi bao bì PP', 'Lượng': 3000, 'Đơn giá bán (APT)': 7670, 'Giá xuất khách': 8030, 'Mã HS (TKN)': '39232990', 'Số lượng hệ thống': 3000, 'Thành tiền': 1 }),
     // dệt may → chờ hợp quy
     row({ ...base, STT: 4, 'Mã đơn (MD)': 'MD2881', 'Mã khai báo': 'MD2881-1', 'Username khách': 'x1', 'Tên hàng (mô tả chi tiết)': 'Áo thun cotton', 'Lượng': 10, 'Đơn giá bán (APT)': 100000, 'Giá xuất khách': 103000, 'Mã HS (TKN)': '61091000', 'Số lượng hệ thống': 10 }),
     // NOTE xuất thẳng

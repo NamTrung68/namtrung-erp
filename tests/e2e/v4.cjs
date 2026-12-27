@@ -6,7 +6,7 @@ const SHOTS = process.env.SHOTS || '/tmp/claude-0/-home-claude/35bb19b3-0ac5-5cc
 const TMP = SHOTS + '/files'; const errors = [];
 (async () => {
   fs.mkdirSync(TMP, { recursive: true });
-  fs.writeFileSync(TMP + '/khach.csv', '﻿Mã khách hàng,Số điện thoại,Tên khách hàng,Số ngày không có đơn,NVKD\nNT-KH01,0969 300 5302,Chị Linh,12,\nNT-KH02,0977111222,Anh Bình mới,95,Lê Văn Khơi\n');
+  fs.writeFileSync(TMP + '/khach.csv', '﻿Mã khách hàng,Số điện thoại,Tên khách hàng,Số ngày không có đơn,NVKD\nNT-KH01,0969 300 5302,Chị Linh,12,\nNT-KH02,0977111222,Anh Bình mới,95,Lê Văn An\n');
   fs.writeFileSync(TMP + '/tonkho.csv', 'Mã hàng;Tên hàng;Số lượng tồn;ĐVT\nTK01;Ống phun kim tuyến màu đỏ dài 80cm;350;Chiếc\nTK02;Chai thủy tinh 100ml;1200;Chiếc\n');
   fs.writeFileSync(TMP + '/bgcu.csv', 'Mã BG,Ngày,Tên sản phẩm,HS,SL,Đơn giá tệ,Thuế NK,VAT,Giá xuất\nBG-2024-01,15/03/2024,Máy hàn ống nhựa PPR 220V,85158090,10,95,0,8,450000\n');
   const browser = await chromium.launch();

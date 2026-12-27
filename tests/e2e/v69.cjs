@@ -20,7 +20,7 @@ const login = async (b, email) => { const p = await (await b.newContext({ viewpo
   ok(await tab.count() === 1, 'kế toán có tab Phép còn lại');
   ok(await p.locator('button', { hasText: 'Sổ phép năm' }).count() === 0, 'kế toán không có tab nhập sổ phép');
   await tab.click(); await p.waitForTimeout(1500);
-  const txt = (await p.locator('tr', { hasText: 'Lê Văn Khơi' }).first().innerText()).replace(/\s+/g, ' ');
+  const txt = (await p.locator('tr', { hasText: 'Lê Văn An' }).first().innerText()).replace(/\s+/g, ' ');
   console.log('  dòng sale A:', txt);
   const bal = Number(sql(`select (leave_balance(id, ${y})->>'balance') from profiles where email = 'a@nt.vn'`));
   ok(txt.split(' ').includes(bal.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })) || txt.split(' ').includes(bal.toLocaleString('vi-VN', { maximumFractionDigits: 1 })), 'số còn lại khớp server (' + bal + ')');

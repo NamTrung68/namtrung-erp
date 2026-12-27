@@ -8,12 +8,12 @@ const sql = q => execSync(`psql -h /var/tmp/pg -p 5433 -U postgres -d nt_e2e -At
   const A = sql("select id from profiles where email='a@nt.vn'"), B = sql("select id from profiles where email='b@nt.vn'");
   sql(`insert into settings(key, value) values ('company', '{"name":"CÔNG TY TNHH NAM TRUNG","tax_code":"0100000000","address":"Hà Nội","hotline":"0900000000"}') on conflict (key) do update set value = excluded.value`);
   const T = sql("insert into acc_trucks(name, truck_date) values ('Xe E2E 13', current_date - 20) returning id");
-  const C = sql(`insert into customers(source, customer_type, contact_name, company_name, tax_code, address, sys_code, owner_id) values ('Khác','Doanh nghiệp','Anh Hùng','Cty Hùng Phát','0109999999','Hải Phòng','NT93844','${A}') returning id`);
+  const C = sql(`insert into customers(source, customer_type, contact_name, company_name, tax_code, address, sys_code, owner_id) values ('Khác','Doanh nghiệp','Anh Hùng','Cty Hùng Phát','0109999999','Hải Phòng','NT90001','${A}') returning id`);
   sql(`insert into acc_lines(truck_id, line_key, apt_stt, hh, ten_apt, sl_apt, dvt_apt, gia_nhap, luong, status, issues, due_at) values
     ('${T}','F1',1,'HH901','Áo khoác nữ',10,'Cái',19000,'A','blocked','{Không có đơn trên hệ thống}', now() + interval '24 hours')`);
   sql(`insert into acc_lines(truck_id, line_key, apt_stt, hh, ten_apt, sl_apt, dvt_apt, gia_nhap, gia_khach, md, ma_kh, sale_id, luong, status, issues, bien_nt) values
-    ('${T}','F2',2,'HH902','Giày thể thao',5,'Đôi',100000,110000,'MD9002','NT93844','${A}','A','blocked','{Biên NT 10% > 4%}', 0.1),
-    ('${T}','F3',3,'HH903','Túi xách',8,'Cái',50000,51500,'MD9003','NT93844','${A}','A','ok','{}', 0.03),
+    ('${T}','F2',2,'HH902','Giày thể thao',5,'Đôi',100000,110000,'MD9002','NT90001','${A}','A','blocked','{Biên NT 10% > 4%}', 0.1),
+    ('${T}','F3',3,'HH903','Túi xách',8,'Cái',50000,51500,'MD9003','NT90001','${A}','A','ok','{}', 0.03),
     ('${T}','F4',4,'HH904','Mũ lưỡi trai',20,'Cái',20000,0,'MD9004',null,'${A}','A','blocked','{Giá khách = 0}', null)`);
   const IV = sql("insert into acc_invoices(ky_hieu, so_hd, ngay, mst_ban) values ('C26TYT','00077001', current_date, '0110746961') returning id");
   sql(`insert into acc_invoice_lines(invoice_id, stt, hh, ten, dvt, sl, dg, tt, result) values ('${IV}',1,'HH777','Hàng mã lạ','Cái',8,50000,400000,'khong_thuoc_xe')`);
