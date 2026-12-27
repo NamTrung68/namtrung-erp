@@ -9,11 +9,11 @@ grant execute on all functions in schema pg_temp to authenticated;
 update public.profiles set sale_aliases = '{}' where email = 'b@nt.vn';
 -- Kế toán ghép tên sale trong file với Sale B
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
-select public.acc_set_sale_alias((select id from public.profiles where email = 'b@nt.vn'), array['Đỗ Văn Trung', 'trungdv22']);
+select public.acc_set_sale_alias((select id from public.profiles where email = 'b@nt.vn'), array['Đỗ Văn Bê', 'saleb22']);
 create temp table t_truck as select public.acc_truck_save(null, '{"name":"Xe test 25/10","truck_date":"2026-10-25","stats":{"apt":3}}', '[
- {"line_key":"A1","md":"MD2411","ma_dong":"MD2411-1","sale_name":"Đỗ Văn Trung","sale_acc":"trungdv22","luong":"A","status":"ok","level":3,"hh":"HH1","gia_khach":103000,"gia_nhap":100000,"sl_apt":10,"phan_hoi":"CHỐT","issues":[],"notes":[]},
- {"line_key":"A2","sale_name":"trungdv22","luong":"A","status":"blocked","level":1,"hh":"HH2","gia_nhap":50000,"sl_apt":5,"issues":["Không có đơn"],"notes":[]},
- {"line_key":"A3","md":"MD2500","sale_name":"Khơi Lê","luong":"A","status":"blocked","level":1,"hh":"HH3","gia_khach":10,"gia_nhap":9,"issues":["Biên thấp"],"notes":[]}
+ {"line_key":"A1","md":"MD2411","ma_dong":"MD2411-1","sale_name":"Đỗ Văn Bê","sale_acc":"saleb22","luong":"A","status":"ok","level":3,"hh":"HH1","gia_khach":103000,"gia_nhap":100000,"sl_apt":10,"phan_hoi":"CHỐT","issues":[],"notes":[]},
+ {"line_key":"A2","sale_name":"saleb22","luong":"A","status":"blocked","level":1,"hh":"HH2","gia_nhap":50000,"sl_apt":5,"issues":["Không có đơn"],"notes":[]},
+ {"line_key":"A3","md":"MD2500","sale_name":"An Lê","luong":"A","status":"blocked","level":1,"hh":"HH3","gia_khach":10,"gia_nhap":9,"issues":["Biên thấp"],"notes":[]}
 ]') id;
 reset role;
 select pg_temp.check((select count(*) from public.acc_lines) = 3, '3 dòng');
@@ -49,8 +49,8 @@ select pg_temp.check((select status from public.acc_lines where line_key = 'A2')
 -- Nạp lại xe: dòng đã duyệt giữ trạng thái
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select public.acc_truck_save((select id from t_truck), '{"name":"Xe test 25/10"}', '[
- {"line_key":"A1","md":"MD2411","sale_name":"Đỗ Văn Trung","luong":"A","status":"ok","level":3,"hh":"HH1","gia_khach":103000,"gia_nhap":100000,"sl_apt":10,"sl_tk":10},
- {"line_key":"A2","sale_name":"trungdv22","luong":"A","status":"blocked","level":1,"hh":"HH2","gia_nhap":50000,"sl_apt":5}
+ {"line_key":"A1","md":"MD2411","sale_name":"Đỗ Văn Bê","luong":"A","status":"ok","level":3,"hh":"HH1","gia_khach":103000,"gia_nhap":100000,"sl_apt":10,"sl_tk":10},
+ {"line_key":"A2","sale_name":"saleb22","luong":"A","status":"blocked","level":1,"hh":"HH2","gia_nhap":50000,"sl_apt":5}
 ]');
 select pg_temp.check((select status from public.acc_lines where line_key = 'A2') = 'approved', 'nạp lại giữ dòng đã duyệt');
 select pg_temp.check((select count(*) from public.acc_lines) = 2, 'dòng không còn trong file mới bị xóa');

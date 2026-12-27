@@ -39,7 +39,7 @@ function InfoModal({ invs, onClose, onOk }: { invs: DocInv[]; onClose: () => voi
     <p className="mb-2 text-xs text-ink-600">Biên bản giao nhận / hợp đồng cần <b>người đại diện bên mua</b>. Điền 1 lần — ERP lưu vào pháp nhân, lần sau tự có.</p>
     <div className="max-h-[55vh] space-y-2 overflow-auto">{uniq.map(v => { const k = keyOf(v); const x = f[k];
       return <div key={k} className="rounded-xl border border-ink-200 p-2"><div className="text-sm font-semibold">{v.buyer_name}</div><div className="text-[11px] text-ink-500">MST {v.tax_code}{!v.buyer?.id ? ' · chưa có trong danh sách pháp nhân — chỉ dùng cho lần xuất này' : ''}</div>
-        <div className="mt-1 grid grid-cols-2 gap-2"><Input placeholder="VD: Ông Trương Văn Dương" value={x.dai_dien} onChange={e => setF(y => ({ ...y, [k]: { ...x, dai_dien: e.target.value } }))} />
+        <div className="mt-1 grid grid-cols-2 gap-2"><Input placeholder="VD: Ông Nguyễn Văn Mẫu" value={x.dai_dien} onChange={e => setF(y => ({ ...y, [k]: { ...x, dai_dien: e.target.value } }))} />
           <Input placeholder="VD: Giám đốc / Chủ hộ kinh doanh" value={x.chuc_vu} onChange={e => setF(y => ({ ...y, [k]: { ...x, chuc_vu: e.target.value } }))} /></div></div>; })}</div>
     <label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={save} onChange={e => setSave(e.target.checked)} /> Lưu vào pháp nhân nhận HĐ</label>
   </Modal>;

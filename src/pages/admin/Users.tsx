@@ -122,7 +122,7 @@ function EditUser({ p, onClose, onDone, onSupport }: { p: any; onClose: () => vo
         {p.roles.includes('cskh') && <div className="flex flex-wrap items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900 sm:col-span-3">CSKH đang hỗ trợ <b>{a.support.filter(s => s.cskh_id === p.id && s.kind === 'chinh').length}</b> sale (chính) · <b>{a.support.filter(s => s.cskh_id === p.id && s.kind === 'du_phong').length}</b> sale (dự phòng)
           <Button size="sm" onClick={onSupport}>Phân công sale hỗ trợ</Button></div>}
         {!p.roles.includes('cskh') && f.roles.includes('cskh') && <div className="rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900 sm:col-span-3">Lưu vai trò CSKH xong, mở lại để phân công sale hỗ trợ.</div>}
-        <Field label="Tên trong file đơn hoàn thành (cột Nhân viên KD), cách nhau dấu phẩy" className="sm:col-span-2"><Input value={f.sale_aliases} onChange={e => set('sale_aliases')(e.target.value)} placeholder="VD: Khơi Lê, Trungdv22" /></Field>
+        <Field label="Tên trong file đơn hoàn thành (cột Nhân viên KD), cách nhau dấu phẩy" className="sm:col-span-2"><Input value={f.sale_aliases} onChange={e => set('sale_aliases')(e.target.value)} placeholder="VD: An Lê, Saleb22" /></Field>
         <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={f.is_new_hire} onChange={e => set('is_new_hire')(e.target.checked)} /> Nhân viên mới (KPI × 0,7)</label>
       </div>
       {(a.isAdmin || a.has('hcns', 'ke_toan')) && <div className="mt-4 rounded-xl border border-ink-200 p-3">

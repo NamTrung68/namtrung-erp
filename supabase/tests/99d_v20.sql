@@ -11,8 +11,8 @@ grant execute on all functions in schema pg_temp to authenticated, anon;
 -- Dữ liệu: 2 phiếu của sale A (cùng MST, khác tiền), 1 phiếu của sale B
 insert into public.out_items(ma_hang, ten, dvt, vat, sl_nhap, dg_nhap) values ('HH-V20-1', 'Hộp đựng giấy', 'Chiếc', 0.08, 1000, 50000);
 insert into public.out_invoices(id, sale_id, buyer_name, tax_code, status) values
-  ('00000000-0000-0000-0020-000000000001', (select id from public.profiles where email='a@nt.vn'), 'HỘ KINH DOANH TÀI ĐỨC', '040091011932', 'cho_nhap'),
-  ('00000000-0000-0000-0020-000000000002', (select id from public.profiles where email='a@nt.vn'), 'HỘ KINH DOANH TÀI ĐỨC', '040091011932', 'cho_nhap'),
+  ('00000000-0000-0000-0020-000000000001', (select id from public.profiles where email='a@nt.vn'), 'HỘ KINH DOANH MẪU BA', '040000000932', 'cho_nhap'),
+  ('00000000-0000-0000-0020-000000000002', (select id from public.profiles where email='a@nt.vn'), 'HỘ KINH DOANH MẪU BA', '040000000932', 'cho_nhap'),
   ('00000000-0000-0000-0020-000000000003', (select id from public.profiles where email='b@nt.vn'), 'CÔNG TY B', '0700871570', 'cho_nhap');
 insert into public.out_invoice_lines(invoice_id, item_id, stt, sl, don_gia, vat) values
   ('00000000-0000-0000-0020-000000000001', (select id from public.out_items where ma_hang='HH-V20-1'), 1, 400, 54000, 0.08),
@@ -46,18 +46,18 @@ select pg_temp.check(pg_temp.fails($q$select public.drive_redeem('apps-script-se
 select pg_temp.check(position('..' in (public.drive_redeem('apps-script-secret-0123456789abcdef0123456789', (select t from tk offset 1 limit 1)))->>'folder') = 0, 'thư mục không có ..');
 reset role;
 
--- Ghép: nháp 23.328.000 MST 040091011932 → đúng phiếu 1
+-- Ghép: nháp 23.328.000 MST 040000000932 → đúng phiếu 1
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
-create temp table m1 as select public.out_file_match('[{"i":0,"kind":"nhap","mst":"040091011932","tong":23328000,"name":"NHAP_040091011932_23328000_20261031_1.pdf"},
+create temp table m1 as select public.out_file_match('[{"i":0,"kind":"nhap","mst":"040000000932","tong":23328000,"name":"NHAP_040000000932_23328000_20261031_1.pdf"},
   {"i":1,"kind":"nhap","mst":"0700871570","tong":11664000,"name":"NHAP_0700871570_11664000_20261102_1.pdf"},
-  {"i":2,"kind":"nhap","mst":"040091011932","tong":999,"name":"x.pdf"}]') r;
+  {"i":2,"kind":"nhap","mst":"040000000932","tong":999,"name":"x.pdf"}]') r;
 select pg_temp.check((select r->0->>'auto' from m1) = '00000000-0000-0000-0020-000000000001', 'ghép tự động theo MST + tiền');
 select pg_temp.check((select r->1->>'auto' from m1) = '00000000-0000-0000-0020-000000000003', 'ghép phiếu sale B');
 select pg_temp.check((select r->2->>'auto' from m1) is null and jsonb_array_length((select r->2->'cands' from m1)) = 2, 'lệch tiền: không tự ghép, đưa 2 phiếu cùng MST để chọn tay');
-select public.out_file_attach('00000000-0000-0000-0020-000000000001', 'nhap', 'DRIVE-A-v1', 'NHAP_040091011932_23328000_20261031_1.pdf', 514, 23328000, '040091011932', null, null, '2026-10-31');
+select public.out_file_attach('00000000-0000-0000-0020-000000000001', 'nhap', 'DRIVE-A-v1', 'NHAP_040000000932_23328000_20261031_1.pdf', 514, 23328000, '040000000932', null, null, '2026-10-31');
 select public.out_file_attach('00000000-0000-0000-0020-000000000003', 'nhap', 'DRIVE-B-v1', 'NHAP_0700871570_11664000_20261102_1.pdf', 514, 11664000, '0700871570', null, null, '2026-11-02');
 select pg_temp.check((select status from public.out_invoices where id='00000000-0000-0000-0020-000000000001') = 'da_nhap', 'có nháp → Đã xuất nháp');
-select pg_temp.check((public.out_file_match('[{"i":0,"kind":"nhap","mst":"040091011932","tong":23328000,"name":"NHAP_040091011932_23328000_20261031_1.pdf"}]'))->0->>'dup' = 'true', 'tải lại cùng file → báo trùng');
+select pg_temp.check((public.out_file_match('[{"i":0,"kind":"nhap","mst":"040000000932","tong":23328000,"name":"NHAP_040000000932_23328000_20261031_1.pdf"}]'))->0->>'dup' = 'true', 'tải lại cùng file → báo trùng');
 reset role;
 select pg_temp.check((select count(*) from public.notifications where link = '#/hd?inv=00000000-0000-0000-0020-000000000001'
   and recipient_id = (select id from public.profiles where email='a@nt.vn')) = 1, 'sale A được báo có nháp');
@@ -94,7 +94,7 @@ select public.out_confirm_sign('00000000-0000-0000-0020-000000000001', 1);
 reset role;
 select pg_temp.check((select status from public.out_invoices where id='00000000-0000-0000-0020-000000000001') = 'xac_nhan_ky', 'khách OK → xác nhận ký');
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
-select pg_temp.check((public.out_file_attach('00000000-0000-0000-0020-000000000001', 'nhap', 'DRIVE-A-v2', 'NHAP_040091011932_23328000_20261102_7.pdf', 515, 23328000, '040091011932'))->>'version' = '2', 'bản nháp v2');
+select pg_temp.check((public.out_file_attach('00000000-0000-0000-0020-000000000001', 'nhap', 'DRIVE-A-v2', 'NHAP_040000000932_23328000_20261102_7.pdf', 515, 23328000, '040000000932'))->>'version' = '2', 'bản nháp v2');
 select pg_temp.check((public.out_invoices_page('{"status":"da_nhap","limit":50}')->>'chua_gui')::int >= 1, 'đếm nháp chưa gửi khách');
 reset role;
 select pg_temp.check((select status from public.out_invoices where id='00000000-0000-0000-0020-000000000001') = 'da_nhap', 'bản mới → xác nhận ký cũ hủy');
@@ -107,9 +107,9 @@ reset role;
 
 -- Bản đã ký: ghép theo MST + tiền, điền số HĐ, phiếu Đã ký
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
-select pg_temp.check((public.out_file_match('[{"i":0,"kind":"ky","mst":"040091011932","tong":23328000,"so_hd":"00000928","ky_hieu":"1C26TYY"}]'))->0->>'auto' = '00000000-0000-0000-0020-000000000001', 'ghép bản đã ký');
-select public.out_file_attach('00000000-0000-0000-0020-000000000001', 'ky', 'DRIVE-A-KY', 'KY_1C26TYY-00000928_040091011932_23328000.pdf', 507, 23328000, '040091011932', '00000928', '1C26TYY', '2026-11-02');
-select pg_temp.check((public.out_file_match('[{"i":0,"kind":"ky","mst":"040091011932","tong":23328000,"so_hd":"928"}]'))->0->>'dup' = 'true', 'bản ký đã tải → báo trùng');
+select pg_temp.check((public.out_file_match('[{"i":0,"kind":"ky","mst":"040000000932","tong":23328000,"so_hd":"00000928","ky_hieu":"1C26TYY"}]'))->0->>'auto' = '00000000-0000-0000-0020-000000000001', 'ghép bản đã ký');
+select public.out_file_attach('00000000-0000-0000-0020-000000000001', 'ky', 'DRIVE-A-KY', 'KY_1C26TYY-00000928_040000000932_23328000.pdf', 507, 23328000, '040000000932', '00000928', '1C26TYY', '2026-11-02');
+select pg_temp.check((public.out_file_match('[{"i":0,"kind":"ky","mst":"040000000932","tong":23328000,"so_hd":"928"}]'))->0->>'dup' = 'true', 'bản ký đã tải → báo trùng');
 select pg_temp.check(pg_temp.fails($q$select public.out_file_attach('00000000-0000-0000-0020-000000000001', 'nhap', 'X', 'x.pdf', 1, 1, '1')$q$), 'đã ký thì không gắn nháp mới');
 select pg_temp.check(pg_temp.fails($q$select public.out_file_attach('00000000-0000-0000-0020-000000000001', 'ky', 'X', 'x.pdf', 1, 1, '1', '999')$q$), 'đã ký số khác → chặn');
 reset role;

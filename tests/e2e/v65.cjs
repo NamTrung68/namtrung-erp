@@ -69,10 +69,10 @@ const kick = async () => (await fetch(GW + '/functions/v1/zalo', { method: 'POST
   const code = (await sa.locator('.font-mono').first().textContent()).trim();
   ok(/^\d{6}$/.test(code), 'hiện mã 6 số: ' + code);
   await sa.locator('text=Nhận thông báo qua Zalo').scrollIntoViewIfNeeded(); await sa.screenshot({ path: SHOTS + '/2-ma-lien-ket.png' });
-  await userSays('zc_a', 'Khơi Zalo', 'xin chào');
+  await userSays('zc_a', 'An Zalo', 'xin chào');
   ok(lastTo('zc_a').includes('Liên kết Zalo'), 'bot hướng dẫn khi chưa liên kết');
-  await userSays('zc_a', 'Khơi Zalo', code);
-  ok(lastTo('zc_a').startsWith('✅ Đã liên kết Zalo với ERP: Lê Văn Khơi'), 'bot xác nhận liên kết');
+  await userSays('zc_a', 'An Zalo', code);
+  ok(lastTo('zc_a').startsWith('✅ Đã liên kết Zalo với ERP: Lê Văn An'), 'bot xác nhận liên kết');
   await sa.waitForTimeout(5000);
   ok(await sa.locator('text=Đang nhận').count() >= 1, 'trang Tài khoản tự cập nhật đã liên kết');
   await sa.locator('text=Nhận thông báo qua Zalo').scrollIntoViewIfNeeded(); await sa.screenshot({ path: SHOTS + '/3-da-lien-ket.png' });
@@ -92,7 +92,7 @@ const kick = async () => (await fetch(GW + '/functions/v1/zalo', { method: 'POST
   sql(`select app.notify('${A}', 'acc', 'Đã có HĐ nháp — xem, gửi khách: PX2612-0001', 'CÔNG TY TNHH ABC', '#/hd?inv=00000000-0000-0000-0000-000000000001')`);
   await kick();
   const t1 = lastTo('zc_admin');
-  ok(t1.startsWith('🧪 THỬ NGHIỆM — chạy thật sẽ gửi cho: Lê Văn Khơi') && t1.includes('PX2612-0001') && t1.includes('#/hd?inv='), 'THỬ: tin chuyển cho Admin, ghi người nhận thật');
+  ok(t1.startsWith('🧪 THỬ NGHIỆM — chạy thật sẽ gửi cho: Lê Văn An') && t1.includes('PX2612-0001') && t1.includes('#/hd?inv='), 'THỬ: tin chuyển cho Admin, ghi người nhận thật');
   ok(!sent.some(x => x.chat_id === 'zc_a' && x.text.includes('PX2612-0001')), 'THỬ: sale không nhận');
   console.log('---- tin thử Admin nhận:\n' + t1 + '\n----');
 
@@ -104,10 +104,10 @@ const kick = async () => (await fetch(GW + '/functions/v1/zalo', { method: 'POST
   ok(lastTo('zc_a').includes('PX2612-0002') && !lastTo('zc_admin').includes('PX2612-0002'), 'THẬT: đúng sale nhận, Admin không nhận');
   console.log('---- tin sale nhận:\n' + lastTo('zc_a') + '\n----');
   // sale nhắn TẮT → không nhận
-  await userSays('zc_a', 'Khơi Zalo', 'TẮT');
+  await userSays('zc_a', 'An Zalo', 'TẮT');
   sql(`select app.notify('${A}', 'acc', 'Tin sau khi tắt PX2612-0003', null, null)`); await kick();
   ok(!sent.some(x => x.text.includes('PX2612-0003')), 'nhắn TẮT → không nhận');
-  await userSays('zc_a', 'Khơi Zalo', 'bật');
+  await userSays('zc_a', 'An Zalo', 'bật');
   // lỗi gửi → ghi lỗi, hẹn thử lại
   sql("insert into zalo_links(profile_id, chat_id, zalo_name) select id, 'zc_fail', 'KT lỗi' from profiles where email = 'kt@nt.vn'");
   sql("select app.notify((select id from profiles where email='kt@nt.vn'), 'acc', 'Tin lỗi', null, null)"); await kick();

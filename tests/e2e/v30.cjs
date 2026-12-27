@@ -5,7 +5,7 @@ const errors = []; const ok = (c, m) => { if (!c) errors.push('FAIL ' + m); else
 const sql = q => execSync(`psql -h /var/tmp/pg -p 5433 -U postgres -d nt_e2e -Atqc "${q.replace(/"/g, '\\"')}"`).toString().trim();
 (async () => {
   const A = sql("select id from profiles where email='a@nt.vn'");
-  sql(`insert into out_invoices(id, code, sale_id, buyer_name, tax_code, status) values ('00000000-0000-0000-0030-00000000e0b1', 'XHD30001', '${A}', 'Trần Văn Diệm', '036092010112', 'xac_nhan_ky')`);
+  sql(`insert into out_invoices(id, code, sale_id, buyer_name, tax_code, status) values ('00000000-0000-0000-0030-00000000e0b1', 'XHD30001', '${A}', 'Trần Văn Diệm', '036000000112', 'xac_nhan_ky')`);
   const b = await chromium.launch();
   const login = async email => { const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); p.on('pageerror', e => errors.push(`[${email}] ${e.message}`));
     await p.goto(BASE); await p.fill('input[type=email]', email); await p.fill('input[type=password]', 'Test1234!'); await p.click('button[type=submit]'); await p.waitForSelector('h2.display'); return p; };

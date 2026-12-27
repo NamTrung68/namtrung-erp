@@ -10,12 +10,12 @@ exception when others then if sqlerrm like 'FAIL:%' or sqlerrm not like '%' || p
 grant execute on all functions in schema pg_temp to authenticated;
 
 select pg_temp.check(app.kh_la_don('2689', 'MD2689') and app.kh_la_don('MD2707', 'MD2707') and app.kh_la_don('md 2445', 'MD2445'), 'username = số đơn → nghi lệch cột');
-select pg_temp.check(not app.kh_la_don('tiendat2603', 'MD2603') and not app.kh_la_don('0866445988', 'MD2604') and not app.kh_la_don(null, 'MD1'), 'username thật (kể cả có số) không bị coi là số đơn');
+select pg_temp.check(not app.kh_la_don('khachso2603', 'MD2603') and not app.kh_la_don('0866000988', 'MD2604') and not app.kh_la_don(null, 'MD1'), 'username thật (kể cả có số) không bị coi là số đơn');
 
 insert into public.customers(id, code, company_name, contact_name, customer_type, source, phone, owner_id, sys_username)
-  select '00000000-0000-0000-0032-0000000000c1', 'KHV32A', 'HKD Bagu', 'Chị Bagu', 'nha_buon', 'tu_tim_zalo', '+84 912 320 001', id, 'bagu32' from public.profiles where email='a@nt.vn';
+  select '00000000-0000-0000-0032-0000000000c1', 'KHV32A', 'HKD Mẫu Năm', 'Chị Mẫu Năm', 'nha_buon', 'tu_tim_zalo', '+84 912 320 001', id, 'khachmau32' from public.profiles where email='a@nt.vn';
 insert into public.customers(id, code, company_name, contact_name, customer_type, source, phone, owner_id, sys_username)
-  select '00000000-0000-0000-0032-0000000000c2', 'KHV32B', 'HKD Tiến Đạt', 'Anh Đạt', 'nha_buon', 'tu_tim_zalo', '+84 912 320 002', id, 'tien32' from public.profiles where email='a@nt.vn';
+  select '00000000-0000-0000-0032-0000000000c2', 'KHV32B', 'HKD Mẫu Bốn', 'Anh Đạt', 'nha_buon', 'tu_tim_zalo', '+84 912 320 002', id, 'tien32' from public.profiles where email='a@nt.vn';
 insert into public.acc_trucks(id, name) values ('00000000-0000-0000-0032-000000000001', 'XE3210');
 -- Trạng thái do file xe lệch cột để lại: đơn trống / sai đơn, username = số đơn
 insert into public.acc_lines(truck_id, line_key, ma_dong, ma_kb_apt, match_kind, md, sale_id, sale_name, ma_kh, apt_stt, ten_apt, sl_apt, gia_nhap, gia_khach, vat, luong, status) select
@@ -34,8 +34,8 @@ select pg_temp.check((select md is null and username = '2689' from public.out_it
 select pg_temp.check((select md = 'MD2603' and username = '2329' from public.out_items where ma_hang='HH00052-3210-2026'), 'tái hiện lỗi: sai đơn MD2603');
 
 -- 1) Sửa dòng đối soát (như nạp lại file xe đúng cột) → dòng sổ nhận đơn + username, tìm ra khách
-update public.acc_lines set md = 'MD2689', ma_kh = 'bagu32' where line_key = 'A74' and truck_id = '00000000-0000-0000-0032-000000000001';
-select pg_temp.check((select md = 'MD2689' and username = 'bagu32' and customer_id = '00000000-0000-0000-0032-0000000000c1' from public.out_items where ma_hang='HH00033-3210-2026'),
+update public.acc_lines set md = 'MD2689', ma_kh = 'khachmau32' where line_key = 'A74' and truck_id = '00000000-0000-0000-0032-000000000001';
+select pg_temp.check((select md = 'MD2689' and username = 'khachmau32' and customer_id = '00000000-0000-0000-0032-0000000000c1' from public.out_items where ma_hang='HH00033-3210-2026'),
   'dòng đối soát đổi đơn + username → dòng sổ theo, gắn đúng khách');
 select pg_temp.check(exists(select 1 from public.out_events e join public.out_items o on o.id = e.item_id where o.ma_hang='HH00033-3210-2026' and e.action = 'doi_don_kh' and e.data->>'username_cu' = '2689'), 'ghi nhật ký đổi đơn/khách');
 
@@ -45,8 +45,8 @@ select public.acc_truck_save('00000000-0000-0000-0032-000000000001', '{"name":"X
   'ma_kh', case when line_key = 'A74' then '' else ma_kh end, 'apt_stt', apt_stt, 'ten_apt', ten_apt, 'sl_apt', sl_apt, 'gia_nhap', gia_nhap, 'gia_khach', gia_khach, 'vat', vat, 'luong', 'A', 'status', 'ok', 'level', 3))
   from public.acc_lines where truck_id = '00000000-0000-0000-0032-000000000001'));
 reset role;
-select pg_temp.check((select ma_kh from public.acc_lines where line_key = 'A74' and truck_id = '00000000-0000-0000-0032-000000000001') = 'bagu32', 'nạp lại file thiếu username → giữ username đã điền');
-select pg_temp.check((select username from public.out_items where ma_hang='HH00033-3210-2026') = 'bagu32', 'dòng sổ vẫn giữ khách sau khi nạp lại');
+select pg_temp.check((select ma_kh from public.acc_lines where line_key = 'A74' and truck_id = '00000000-0000-0000-0032-000000000001') = 'khachmau32', 'nạp lại file thiếu username → giữ username đã điền');
+select pg_temp.check((select username from public.out_items where ma_hang='HH00033-3210-2026') = 'khachmau32', 'dòng sổ vẫn giữ khách sau khi nạp lại');
 
 -- 3) Sale ngoài phạm vi không sửa được; username = số đơn bị chặn; sale chủ dòng sửa được
 select id as id52 from public.out_items where ma_hang='HH00052-3210-2026' \gset

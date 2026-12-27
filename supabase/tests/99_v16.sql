@@ -12,8 +12,8 @@ select public.out_items_import('[{"ma_hang":"HH0001-7001-2026","ten":"Ấm","dvt
   {"ma_hang":"HH0002-7001-2026","ten":"Cốc","dvt":"Cái","vat":0.08,"sl_nhap":5,"dg_nhap":50,"so_hd_vao":"7001","ky_hieu":"C26TYT","stt_hd":2,"md":"MD7102"}]');
 -- Xe nạp sau
 create temp table t16 as select public.acc_truck_save(null, '{"name":"Xe 16"}', '[
- {"line_key":"Q1","md":"MD7101","apt_stt":1,"hh":"HH7101","sale_name":"trungdv22","luong":"A","status":"ok","level":3,"gia_khach":103,"gia_nhap":100,"sl_apt":10,"issues":[],"notes":[]},
- {"line_key":"Q2","md":"MD7102","apt_stt":2,"hh":"HH7102","sale_name":"trungdv22","luong":"A","status":"ok","level":3,"gia_khach":52,"gia_nhap":50,"sl_apt":5,"issues":[],"notes":[]}]') id;
+ {"line_key":"Q1","md":"MD7101","apt_stt":1,"hh":"HH7101","sale_name":"saleb22","luong":"A","status":"ok","level":3,"gia_khach":103,"gia_nhap":100,"sl_apt":10,"issues":[],"notes":[]},
+ {"line_key":"Q2","md":"MD7102","apt_stt":2,"hh":"HH7102","sale_name":"saleb22","luong":"A","status":"ok","level":3,"gia_khach":52,"gia_nhap":50,"sl_apt":5,"issues":[],"notes":[]}]') id;
 reset role; grant select on t16 to authenticated;
 select pg_temp.check((select acc_line_id is not null and gia_khach = 52 and sale_id is not null from public.out_items where ma_hang='HH0002-7001-2026'), 'xe nạp sau → sổ gắn theo MD');
 select pg_temp.check((select acc_line_id is null from public.out_items where ma_hang='HH0001-7001-2026'), 'dòng chưa có MD chờ XML');
@@ -28,7 +28,7 @@ select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select public.acc_line_set((select id from public.acc_lines where line_key='Q1'), 'ok', null, 104);
 -- Sửa tay dòng sổ, nạp lại sổ có ID khác → giữ sửa tay
 select public.out_item_set((select id from public.out_items where ma_hang='HH0002-7001-2026'), 'MD7999', (select id from public.profiles where email='a@nt.vn'));
-select public.out_items_import('[{"ma_hang":"HH0002-7001-2026","ten":"Cốc","dvt":"Cái","vat":0.08,"sl_nhap":5,"dg_nhap":50,"so_hd_vao":"7001","ky_hieu":"C26TYT","stt_hd":2,"md":"MD7102","nvkd":"trungdv22"}]');
+select public.out_items_import('[{"ma_hang":"HH0002-7001-2026","ten":"Cốc","dvt":"Cái","vat":0.08,"sl_nhap":5,"dg_nhap":50,"so_hd_vao":"7001","ky_hieu":"C26TYT","stt_hd":2,"md":"MD7102","nvkd":"saleb22"}]');
 reset role;
 select pg_temp.check((select gia_khach = 104 from public.out_items where ma_hang='HH0001-7001-2026'), 'chốt lại giá khách → sổ cập nhật');
 select pg_temp.check((select md = 'MD7999' and sale_id = (select id from public.profiles where email='a@nt.vn') from public.out_items where ma_hang='HH0002-7001-2026'), 'nạp lại giữ dòng sửa tay');
@@ -45,9 +45,9 @@ select pg_temp.check((select customer_id = (select id from public.customers wher
 -- Chuyển xe sau (dòng không lên xe) → kế toán chốt → đóng
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select public.acc_truck_save((select id from t16), '{"name":"Xe 16"}', '[
- {"line_key":"Q1","md":"MD7101","apt_stt":1,"hh":"HH7101","sale_name":"trungdv22","luong":"A","status":"ok","level":3,"gia_khach":103,"gia_nhap":100,"sl_apt":10,"issues":[],"notes":[]},
- {"line_key":"Q2","md":"MD7102","apt_stt":2,"hh":"HH7102","sale_name":"trungdv22","luong":"A","status":"ok","level":3,"gia_khach":52,"gia_nhap":50,"sl_apt":5,"issues":[],"notes":[]},
- {"line_key":"SQ3","md":"MD7103","sale_name":"trungdv22","luong":"E","status":"blocked","level":2,"gia_khach":10,"sl_ht":5,"issues":["Không lên xe"],"notes":[]}]');
+ {"line_key":"Q1","md":"MD7101","apt_stt":1,"hh":"HH7101","sale_name":"saleb22","luong":"A","status":"ok","level":3,"gia_khach":103,"gia_nhap":100,"sl_apt":10,"issues":[],"notes":[]},
+ {"line_key":"Q2","md":"MD7102","apt_stt":2,"hh":"HH7102","sale_name":"saleb22","luong":"A","status":"ok","level":3,"gia_khach":52,"gia_nhap":50,"sl_apt":5,"issues":[],"notes":[]},
+ {"line_key":"SQ3","md":"MD7103","sale_name":"saleb22","luong":"E","status":"blocked","level":2,"gia_khach":10,"sl_ht":5,"issues":["Không lên xe"],"notes":[]}]');
 reset role;
 select pg_temp.as_user('b@nt.vn'); set role authenticated;
 select public.acc_line_reply((select id from public.acc_lines where line_key='SQ3'), 'chuyen_xe_sau', null, 'đi xe 5/11');

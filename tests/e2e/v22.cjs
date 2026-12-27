@@ -7,7 +7,7 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
 (async () => {
   const A = sql("select id from profiles where email='a@nt.vn'");
   sql(`insert into customers(code, contact_name, company_name, tax_code, phone, customer_type, source, owner_id, sys_username, legal_address, email) values
-    ('KH22', 'Chị Thủy', 'CÔNG TY TNHH THỦY 22', '0123456789', '+84 912 000 022', 'nha_buon', 'tu_tim_zalo', '${A}', 'thuyvu22', 'Hà Nội', 'kt@thuy22.vn')`);
+    ('KH22', 'Chị Thủy', 'CÔNG TY TNHH MẪU 22', '0123456789', '+84 912 000 022', 'nha_buon', 'tu_tim_zalo', '${A}', 'thuyvu22', 'Hà Nội', 'kt@mau22.vn')`);
   const C = sql("select id from customers where code='KH22'");
   sql(`insert into out_items(ma_hang, ten, dvt, vat, sl_nhap, dg_nhap, md, sale_id, customer_id, username, so_hd_vao) values
     ('HH00001-7001-2026', 'Hộp đựng giấy vải polyester', 'Chiếc', 0.08, 400, 50000, 'MD7001', '${A}', '${C}', 'thuyvu22', '7001'),
@@ -40,14 +40,14 @@ require('fs').mkdirSync(SHOTS, { recursive: true });
   ok(await s.locator('text=Đã chọn 4 dòng · 3 ID đơn').count() === 1, 'chọn tất cả: 4 dòng · 3 ID đơn');
   await s.click('button:has-text("Lập nhanh theo ID đơn (3 phiếu)")'); await s.waitForSelector('text=Lập nhanh theo ID đơn · 3 phiếu', { timeout: 10000 }); await s.waitForTimeout(1200);
   const M = s.locator('div.fixed.inset-0.z-50');
-  ok(await M.locator('input[value="CÔNG TY TNHH THỦY 22"]').count() === 2, 'tự điền đơn vị theo hồ sơ khách cho 2 đơn của khách');
+  ok(await M.locator('input[value="CÔNG TY TNHH MẪU 22"]').count() === 2, 'tự điền đơn vị theo hồ sơ khách cho 2 đơn của khách');
   ok(await M.locator('text=Chưa có tên đơn vị mua').count() === 1 && await M.locator('text=Thiếu giá xuất 1 dòng').count() === 1, 'đơn chưa gắn khách: báo thiếu tên đơn vị + thiếu giá');
   ok(await M.locator('text=Username lela_shop chưa có trong khách ERP').count() === 1, 'cảnh báo username chưa có trong khách ERP');
   ok(await M.locator('text=Nhiều thuế suất trong 1 HĐ').count() === 1, 'cảnh báo đơn có 8% và 10%');
   await s.screenshot({ path: SHOTS + '/1-bulk.png', fullPage: true });
   ok(await M.locator('button:has-text("Gửi kế toán (2 phiếu)")').count() === 1, '2 phiếu sẵn sàng, 1 cần bổ sung');
   const card = M.locator('div.rounded-2xl', { hasText: 'MD7002' });
-  await card.locator('input[placeholder="Tên đơn vị mua hàng *"]').fill('HỘ KINH DOANH LELA'); await card.locator('input[inputmode=numeric]').fill('420');
+  await card.locator('input[placeholder="Tên đơn vị mua hàng *"]').fill('HỘ KINH DOANH MẪU LA'); await card.locator('input[inputmode=numeric]').fill('420');
   await s.waitForTimeout(300);
   ok(await M.locator('button:has-text("Gửi kế toán (3 phiếu)")').count() === 1, 'bổ sung xong → 3 phiếu sẵn sàng');
   await M.locator('button:has-text("Gửi kế toán (3 phiếu)")').click(); await s.waitForTimeout(4000);

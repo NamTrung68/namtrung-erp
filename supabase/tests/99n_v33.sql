@@ -16,7 +16,7 @@ select pg_temp.expect_error($$select public.out_buyer_save(null, '{"username":"p
 select pg_temp.expect_error($$select case when (public.out_buyers_page('{}')->>'acc')::boolean then null else 1/0 end$$, 'division by zero');
 reset role; select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select public.out_buyer_save(null, '{"username":"pn_khach1","name":"CÔNG TY A","tax_code":"0101234567","address":"Hà Nội","email":"a@a.vn"}');
-select public.out_buyer_save(null, '{"username":"pn_khach1","name":"HỘ KINH DOANH B","tax_code":"001191048160","address":"HN"}');
+select public.out_buyer_save(null, '{"username":"pn_khach1","name":"HỘ KINH DOANH B","tax_code":"001100000160","address":"HN"}');
 select pg_temp.expect_error($$select public.out_buyer_save(null, '{"username":"pn_khach1","name":"Trùng","tax_code":"0101234567"}')$$, 'đã có pháp nhân MST');
 select pg_temp.expect_error($$select public.out_buyer_save(null, '{"username":"pn_khach1","name":"Sai","tax_code":"12345"}')$$, 'sai dạng');
 select public.out_buyer_save(null, '{"username":"pn_chua_co","name":"CÔNG TY C","tax_code":"0109999999"}');
@@ -30,15 +30,15 @@ select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select pg_temp.check((select (r->'counts'->>'chua_gan')::int >= 1 and jsonb_array_length(r->'rows') >= 3 from (select public.out_buyers_page('{}') r) z), 'trang pháp nhân');
 select pg_temp.check((select jsonb_array_length(public.out_buyers_page('{"q":"HỘ KINH DOANH B"}')->'rows') = 1), 'tìm theo tên');
 -- Sửa trực tiếp: đổi tên + đặt mặc định
-select public.out_buyer_save((select id from public.out_buyers where tax_code = '001191048160'), '{"username":"pn_khach1","name":"HỘ KINH DOANH NGUYỄN B","tax_code":"001191048160","address":"Hà Nội","is_default":true}');
+select public.out_buyer_save((select id from public.out_buyers where tax_code = '001100000160'), '{"username":"pn_khach1","name":"HỘ KINH DOANH NGUYỄN B","tax_code":"001100000160","address":"Hà Nội","is_default":true}');
 reset role;
-select pg_temp.check((select name = 'HỘ KINH DOANH NGUYỄN B' and is_default from public.out_buyers where tax_code = '001191048160'), 'sửa tên + đặt mặc định');
+select pg_temp.check((select name = 'HỘ KINH DOANH NGUYỄN B' and is_default from public.out_buyers where tax_code = '001100000160'), 'sửa tên + đặt mặc định');
 select pg_temp.check((select count(*) filter (where is_default) = 1 from public.out_buyers where username = 'pn_khach1'), 'chỉ 1 mặc định');
 -- Đổi username → chuyển khách; khách cũ tự có mặc định còn lại
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
-select public.out_buyer_save((select id from public.out_buyers where tax_code = '001191048160'), '{"username":"pn_chua_co","name":"HỘ KINH DOANH NGUYỄN B","tax_code":"001191048160"}');
+select public.out_buyer_save((select id from public.out_buyers where tax_code = '001100000160'), '{"username":"pn_chua_co","name":"HỘ KINH DOANH NGUYỄN B","tax_code":"001100000160"}');
 reset role;
-select pg_temp.check((select customer_id is null and not is_default from public.out_buyers where tax_code = '001191048160'), 'chuyển sang username chưa có khách');
+select pg_temp.check((select customer_id is null and not is_default from public.out_buyers where tax_code = '001100000160'), 'chuyển sang username chưa có khách');
 select pg_temp.check((select is_default from public.out_buyers where tax_code = '0101234567' and username = 'pn_khach1'), 'khách cũ có lại mặc định');
 -- Chọn khi lập phiếu: theo khách + theo username chưa gắn; sale chỉ thấy khách mình
 select pg_temp.as_user('a@nt.vn'); set role authenticated;

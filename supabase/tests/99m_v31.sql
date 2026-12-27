@@ -17,7 +17,7 @@ insert into public.out_items(id, ma_hang, ten, dvt, vat, sl_nhap, dg_nhap, md, s
  ('00000000-0000-0000-0031-0000000000a2', 'HH00002-3100-2026', 'Cốc sứ trắng', 'Cái', 0.1, 10, 70000, 'MD3102', (select id from public.profiles where email='a@nt.vn')),
  ('00000000-0000-0000-0031-0000000000a3', 'HH00003-3100-2026', 'Hộp giấy', 'Chiếc', 0.08, 50, 10000, 'MD3103', (select id from public.profiles where email='b@nt.vn'));
 insert into public.out_invoices(id, code, sale_id, buyer_name, tax_code, address, email, status, version) values
- ('00000000-0000-0000-0031-0000000000b1', 'XHD31001', (select id from public.profiles where email='a@nt.vn'), 'HỘ KINH DOANH THỦY', '001182015117', 'Phúc Lộc, Hà Nội', 'thuy@x.vn', 'cho_nhap', 1),
+ ('00000000-0000-0000-0031-0000000000b1', 'XHD31001', (select id from public.profiles where email='a@nt.vn'), 'HỘ KINH DOANH THỦY', '001100000117', 'Phúc Lộc, Hà Nội', 'thuy@x.vn', 'cho_nhap', 1),
  ('00000000-0000-0000-0031-0000000000b2', 'XHD31002', (select id from public.profiles where email='b@nt.vn'), 'CÔNG TY B', '0101234567', 'Hà Nội', null, 'cho_nhap', 1),
  ('00000000-0000-0000-0031-0000000000b3', 'XHD31003', (select id from public.profiles where email='a@nt.vn'), 'Khách sai MST', '12345', 'Hà Nội', null, 'cho_nhap', 1),
  ('00000000-0000-0000-0031-0000000000b4', 'XHD31004', (select id from public.profiles where email='a@nt.vn'), 'Khách làm tay', '0109999999', 'Hà Nội', null, 'cho_nhap', 1);
@@ -33,7 +33,7 @@ update public.out_invoices set misa_at = now() where id = '00000000-0000-0000-00
 select pg_temp.check((select (p->>'TotalSaleAmountOC')::numeric = 27216999 and (p->>'TotalVATAmountOC')::numeric = 2181700 and (p->>'TotalAmountOC')::numeric = 29398699
    and p->'InvoiceDetails'->0->>'VATRate' = '8' and p->'InvoiceDetails'->1->>'VATRate' = '10' and (p->'InvoiceDetails'->1->>'AmountOC')::numeric = 216999
    and not (p ? 'VATRate') and p->>'CustomField1' = 'XHD31001' and p->>'CustomField2' = 'NV001' and p->>'CustomField3' = 'MD3101, MD3102'
-   and p->>'InvSeries' = '1C26TYY' and p->>'InvoiceTemplateID' = 'tpl-1' and p->>'AccountObjectTaxCode' = '001182015117'
+   and p->>'InvSeries' = '1C26TYY' and p->>'InvoiceTemplateID' = 'tpl-1' and p->>'AccountObjectTaxCode' = '001100000117'
    and (p->>'TotalAmountOC')::numeric = app.out_inv_total('00000000-0000-0000-0031-0000000000b1')
   from (select app.out_misa_payload('00000000-0000-0000-0031-0000000000b1', gen_random_uuid()) p) z), 'payload đúng tiền, 2 thuế suất, CustomField');
 

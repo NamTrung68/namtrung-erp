@@ -12,7 +12,7 @@ const sql = q => execSync(`psql -h /var/tmp/pg -p 5433 -U postgres -d nt_e2e -At
     p.on('console', m => { if (m.type() === 'error' && !/fonts.g|img.vietqr|Failed to load resource/.test(m.text())) errors.push(`[${email}] ${m.text()}`); }); p.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
     await p.goto(BASE); await p.fill('input[type=email]', email); await p.fill('input[type=password]', 'Test1234!'); await p.click('button[type=submit]'); await p.waitForSelector('h2.display', { timeout: 10000 }); return p; };
   const shot = async (p, hash, name, full = false) => { if (hash) { await p.goto(BASE + '#' + hash); await p.waitForTimeout(1100); } await p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full }); };
-  sql("update profiles set full_name = 'Lê Thị Minh Khơi' where email = 'a@nt.vn'");
+  sql("update profiles set full_name = 'Lê Thị Minh An' where email = 'a@nt.vn'");
   const ad = await login('namtrung20266@gmail.com');
   // Nhập file khách xuất từ hệ thống
   await ad.goto(BASE + '#/crm/customers'); await ad.waitForTimeout(900);
@@ -56,7 +56,7 @@ const sql = q => execSync(`psql -h /var/tmp/pg -p 5433 -U postgres -d nt_e2e -At
   await s2.screenshot({ path: SHOTS + '/attendance-block.png' });
   // Link Drive cho hợp đồng
   const hr = await login('hr@nt.vn'); await hr.goto(BASE + '#/hr/staff'); await hr.waitForTimeout(900);
-  await hr.locator('ul li button').filter({ hasText: 'Lê Thị Minh Khơi' }).click(); await hr.waitForTimeout(700);
+  await hr.locator('ul li button').filter({ hasText: 'Lê Thị Minh An' }).click(); await hr.waitForTimeout(700);
   await hr.click('button:text-is("Hợp đồng")'); await hr.click('button:has-text("+ Hợp đồng mới")'); await hr.waitForTimeout(300);
   await hr.fill('input[placeholder="https://drive.google.com/…"]', 'https://drive.google.com/file/d/abc/view');
   await hr.click('div.fixed.inset-0.z-50 button:text-is("Lưu")'); await hr.waitForTimeout(1000);

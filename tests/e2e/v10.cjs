@@ -6,7 +6,7 @@ const errors = []; const ok = (c, m) => { if (!c) errors.push('FAIL ' + m); };
 const sql = q => execSync(`psql -h /var/tmp/pg -p 5433 -U postgres -d nt_e2e -Atqc "${q.replace(/"/g, '\\"')}"`).toString().trim();
 (async () => {
   if (!fs.existsSync(FX + '/kb.xlsx')) { console.log('V10 E2E SKIP (no fixtures)'); return; }
-  sql("update profiles set sale_aliases = '{Lê Thị Minh Khơi,khoile,Khơi Lê}' where email = 'a@nt.vn'");
+  sql("update profiles set sale_aliases = '{Lê Thị Minh An,salea,An Lê}' where email = 'a@nt.vn'");
   const browser = await chromium.launch();
   const login = async (email, viewport = { width: 1440, height: 900 }) => {
     const ctx = await browser.newContext({ viewport, acceptDownloads: true }); const page = await ctx.newPage();

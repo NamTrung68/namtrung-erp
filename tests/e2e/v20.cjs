@@ -14,7 +14,7 @@ const fx = name => { const p = path.join(UP, name); fs.copyFileSync(path.join(FX
   const IT = sql("insert into out_items(ma_hang, ten, dvt, vat, sl_nhap, dg_nhap) values ('HH-E2E-20', 'Hộp đựng giấy vải polyester', 'Chiếc', 0.08, 2000, 50000) returning id");
   const mk = (sale, name, mst, sl) => { const id = sql(`insert into out_invoices(sale_id, buyer_name, tax_code, status) values ('${sale}', '${name}', '${mst}', 'cho_nhap') returning id`);
     sql(`insert into out_invoice_lines(invoice_id, item_id, stt, sl, don_gia, vat) values ('${id}', '${IT}', 1, ${sl}, 54000, 0.08)`); return id; };
-  const I1 = mk(A, 'HỘ KINH DOANH TÀI ĐỨC', '040091011932', 400), I2 = mk(A, 'HỘ KINH DOANH TÀI ĐỨC', '040091011932', 100), I3 = mk(B, 'CÔNG TY B', '0700871570', 200);
+  const I1 = mk(A, 'HỘ KINH DOANH MẪU BA', '040000000932', 400), I2 = mk(A, 'HỘ KINH DOANH MẪU BA', '040000000932', 100), I3 = mk(B, 'CÔNG TY B', '0700871570', 200);
   const browser = await chromium.launch();
   const login = async (email, viewport = { width: 1366, height: 900 }) => {
     const ctx = await browser.newContext({ viewport, acceptDownloads: true, hasTouch: viewport.width < 600, isMobile: viewport.width < 600 }); const page = await ctx.newPage();
@@ -45,7 +45,7 @@ const fx = name => { const p = path.join(UP, name); fs.copyFileSync(path.join(FX
   ok(await k.locator('div.fixed.inset-0.z-50 button:text-is("Đã xuất nháp")').count() === 0, 'không còn nút Đã xuất nháp bấm tay');
   ok(await k.locator('div.fixed.inset-0.z-50 button:has-text("Xem trước")').count() === 0, 'phiếu chờ xuất nháp không còn bản xem trước ERP');
   await k.locator('div.fixed.inset-0.z-50 button:text-is("Đóng")').first().click();
-  await uploadAs(k, [fx('NHAP_040091011932_23328000_20261031_1.pdf'), fx('NHAP_0700871570_11664000_20261102_2.pdf'), fx('scan hoa don.pdf')]);
+  await uploadAs(k, [fx('NHAP_040000000932_23328000_20261031_1.pdf'), fx('NHAP_0700871570_11664000_20261102_2.pdf'), fx('scan hoa don.pdf')]);
   await k.screenshot({ path: SHOTS + '/1-upload-preview.png', fullPage: true });
   const txt = await k.locator('div.fixed.inset-0.z-50').innerText();
   ok(/\(đọc trong file\)/.test(txt), 'file tên lạ: đọc MST / tổng tiền trong PDF bằng pdf.js');
@@ -92,7 +92,7 @@ const fx = name => { const p = path.join(UP, name); fs.copyFileSync(path.join(FX
   const asLog = execSync('cat /var/tmp/as.log').toString();
   // ===== 4. Kế toán tải bản v2 → xác nhận cũ hủy, sale được báo =====
   console.log('4. Bản nháp mới v2');
-  await uploadAs(k, [fx('NHAP_040091011932_23328000_20261102_9.pdf')]);
+  await uploadAs(k, [fx('NHAP_040000000932_23328000_20261102_9.pdf')]);
   const t4 = await k.locator('div.fixed.inset-0.z-50').innerText();
   ok(/1 sẵn sàng/.test(t4), 'bản v2 tự ghép đúng phiếu đã có nháp');
   await k.click('button:has-text("Lưu Drive & gắn phiếu")'); await k.waitForTimeout(3000);
@@ -112,7 +112,7 @@ const fx = name => { const p = path.join(UP, name); fs.copyFileSync(path.join(FX
   ok(sql(`select status from out_invoices where id='${I1}'`) === 'xac_nhan_ky', 'khách OK bản v2');
   // ===== 5. Bản đã ký =====
   console.log('5. Bản đã ký');
-  await uploadAs(k, [fx('KY_1C26TYY-00000928_040091011932_23328000.pdf')]);
+  await uploadAs(k, [fx('KY_1C26TYY-00000928_040000000932_23328000.pdf')]);
   ok(/1 sẵn sàng/.test(await k.locator('div.fixed.inset-0.z-50').innerText()), 'bản ký tự ghép');
   await k.click('button:has-text("Lưu Drive & gắn phiếu")'); await k.waitForTimeout(3000);
   ok(sql(`select status || '|' || so_hd from out_invoices where id='${I1}'`) === 'da_ky|928', 'phiếu Đã ký, điền số HĐ');

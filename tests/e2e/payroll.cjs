@@ -19,7 +19,7 @@ const errors = [];
   await page.click('button:has-text("2. Tính lương")'); await page.waitForTimeout(2000);
   await page.screenshot({ path: `${SHOTS}/payroll-computed.png`, fullPage: true });
   const t = await page.locator('main').innerText();
-  console.log(t.split('\n').filter(l => /Khơi|Trưởng|chưa khớp|Đơn hoàn thành/.test(l)).slice(0, 10).join('\n'));
+  console.log(t.split('\n').filter(l => /An|Trưởng|chưa khớp|Đơn hoàn thành/.test(l)).slice(0, 10).join('\n'));
   await browser.close();
   console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'PAYROLL OK');
 })().catch(e => { console.error('FAILED', e.message, errors.join('\n')); process.exit(1); });

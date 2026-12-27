@@ -6,12 +6,12 @@ create or replace function pg_temp.check(p boolean, p_msg text) returns void lan
 begin if p is not true then raise exception 'FAIL: %', p_msg; end if; end $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
-insert into public.customers(source, customer_type, contact_name, company_name, sys_code, owner_id) values ('Khác', 'Doanh nghiệp', 'Anh Test', 'Cty Test 13', 'NT93844', (select id from public.profiles where email = 'b@nt.vn'));
+insert into public.customers(source, customer_type, contact_name, company_name, sys_code, owner_id) values ('Khác', 'Doanh nghiệp', 'Anh Test', 'Cty Test 13', 'NT90001', (select id from public.profiles where email = 'b@nt.vn'));
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 create temp table t13 as select public.acc_truck_save(null, '{"name":"Xe 13"}', '[
  {"line_key":"U1","apt_stt":1,"luong":"A","status":"blocked","level":1,"hh":"HH71","gia_nhap":19000,"sl_apt":10,"issues":["Không có đơn"],"notes":[]},
- {"line_key":"U2","md":"MD7002","apt_stt":2,"sale_name":"trungdv22","ma_kh":"nt93844","luong":"A","status":"blocked","level":1,"hh":"HH72","gia_khach":0,"gia_nhap":100,"sl_apt":5,"issues":["Giá khách = 0"],"notes":[]},
- {"line_key":"U3","md":"MD7003","apt_stt":3,"sale_name":"trungdv22","luong":"A","status":"blocked","level":1,"hh":"HH73","gia_khach":110,"gia_nhap":100,"sl_apt":5,"issues":["x"],"notes":[]}]') id;
+ {"line_key":"U2","md":"MD7002","apt_stt":2,"sale_name":"saleb22","ma_kh":"nt90001","luong":"A","status":"blocked","level":1,"hh":"HH72","gia_khach":0,"gia_nhap":100,"sl_apt":5,"issues":["Giá khách = 0"],"notes":[]},
+ {"line_key":"U3","md":"MD7003","apt_stt":3,"sale_name":"saleb22","luong":"A","status":"blocked","level":1,"hh":"HH73","gia_khach":110,"gia_nhap":100,"sl_apt":5,"issues":["x"],"notes":[]}]') id;
 reset role; grant select on t13 to authenticated;
 select pg_temp.check((select customer_id is not null from public.acc_lines where line_key = 'U2' and truck_id = (select id from t13)), 'mã KH → khách ERP');
 

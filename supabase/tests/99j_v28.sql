@@ -85,8 +85,8 @@ delete from public.leave_requests where reason = 'Nghỉ hôm nay';
 set session_replication_role = origin;
 
 -- 5) Username SĐT: mất số 0 / dấu ' → chuẩn; hồ sơ khách có username → dòng HĐ tự gắn khách
-select pg_temp.check(app.norm_username('''906099063') = '0906099063' and app.norm_username('84906099063') = '0906099063' and app.norm_username(' 0906 099 063 ') = '0906099063'
-  and app.norm_username('manhhuynh') = 'manhhuynh' and app.norm_username('123') = '123', 'chuẩn hóa username');
+select pg_temp.check(app.norm_username('''906000063') = '0906000063' and app.norm_username('84906000063') = '0906000063' and app.norm_username(' 0906 000 063 ') = '0906000063'
+  and app.norm_username('khachmau05') = 'khachmau05' and app.norm_username('123') = '123', 'chuẩn hóa username');
 insert into public.out_items(ma_hang, part, ten, sl_nhap, dg_nhap, username) values ('HH09999-2153-2026', 1, 'Hàng SĐT', 5, 100, '912345678');
 select pg_temp.check((select username from public.out_items where ma_hang = 'HH09999-2153-2026') = '0912345678', 'dòng HĐ lưu username có số 0');
 update public.customers set sys_username = '''0912345678' where id = (select id from public.customers where owner_id = (select id from public.profiles where email='a@nt.vn') limit 1);

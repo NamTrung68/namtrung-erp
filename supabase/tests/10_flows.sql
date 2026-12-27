@@ -37,20 +37,20 @@ select public.invite_user('a@nt.vn', 'Sale A', '{sale}', 'chuyen_vien', (select 
 select public.invite_user('b@nt.vn', 'Sale B', '{sale}', 'nhan_vien', null, null);
 reset role;
 insert into auth.users(email) values ('a@nt.vn'), ('b@nt.vn');
-update public.profiles set sale_aliases = '{Khơi Lê}' where email = 'a@nt.vn';
+update public.profiles set sale_aliases = '{An Lê}' where email = 'a@nt.vn';
 
 -- 3. Khách hàng + chống trùng + phạm vi
 select pg_temp.as_user('a@nt.vn');
 set role authenticated;
-insert into public.customers(contact_name, phone, customer_type, source) values ('Anh Huy', '+84 888 886 812', 'nha_buon', 'tu_tim_zalo');
-select pg_temp.check((select phone_norm from public.customers where contact_name='Anh Huy') = '0888886812', 'chuẩn hóa SĐT');
+insert into public.customers(contact_name, phone, customer_type, source) values ('Anh Huy', '+84 888 000 812', 'nha_buon', 'tu_tim_zalo');
+select pg_temp.check((select phone_norm from public.customers where contact_name='Anh Huy') = '0888000812', 'chuẩn hóa SĐT');
 select pg_temp.check((select code from public.customers where contact_name='Anh Huy') = 'KH000001', 'mã KH');
 select pg_temp.expect_error($$update public.customers set order_count = 5 where contact_name='Anh Huy'$$, 'tự đếm');
 select pg_temp.expect_error($$insert into public.customers(contact_name, phone, customer_type, source) values ('X', '123', 'nha_buon','khac')$$, 'phone_format');
 select pg_temp.as_user('b@nt.vn');
 select pg_temp.check((select count(*) from public.customers) = 0, 'B không thấy khách của A');
-select pg_temp.expect_error($$insert into public.customers(contact_name, phone, customer_type, source) values ('Huy 2', '0888886812', 'nha_buon','khac')$$, 'sân chung');
-select pg_temp.check((public.check_duplicate('0888886812')->>'status') = 'shared', 'check_duplicate shared');
+select pg_temp.expect_error($$insert into public.customers(contact_name, phone, customer_type, source) values ('Huy 2', '0888000812', 'nha_buon','khac')$$, 'sân chung');
+select pg_temp.check((public.check_duplicate('0888000812')->>'status') = 'shared', 'check_duplicate shared');
 select pg_temp.as_user('lead@nt.vn');
 select pg_temp.check((select count(*) from public.customers) = 1, 'Trưởng nhóm thấy khách của A');
 select pg_temp.as_user('tp@nt.vn');
@@ -90,7 +90,7 @@ select pg_temp.expect_error($$select public.quote_set_status((select id from pub
 select public.quote_set_status((select id from public.quotations where version = 2), 'da_chot', 'md2217');
 select pg_temp.check((select ownership from public.customers) = 'owned' and (select stage from public.customers) = 'don_dau' and (select first_order_code from public.customers) = 'MD2217', 'xác lập chủ khách');
 select pg_temp.as_user('b@nt.vn');
-select pg_temp.check((public.check_duplicate('0888886812')->>'status') = 'owned_by_other', 'đã có chủ');
+select pg_temp.check((public.check_duplicate('0888000812')->>'status') = 'owned_by_other', 'đã có chủ');
 select pg_temp.check((select count(*) from public.quotations) = 0, 'B không thấy báo giá của A');
 
 -- 6. Nghỉ phép (sổ phép năm nhập đầu kỳ) — bản 28: phép cộng dồn theo tháng, nhân sự vào làm từ năm trước
@@ -131,7 +131,7 @@ select (public.attendance_check('in', (select id::text from public.profiles wher
 -- 8. Lương + hoa hồng: Chuyên viên, LN đơn 200tr → LN tính thưởng 120tr → HH 22.200.000
 select pg_temp.as_user('kt@nt.vn');
 select public.payroll_open(date '2026-10-01');
-select public.import_order_results((select id from public.payroll_periods), '[{"ext_order_code":"MD2045","sale_name":"Khơi Lê","order_profit":200000000,"completed_at":"2026-10-27"},{"ext_order_code":"MD9","sale_name":"Ai Đó","order_profit":1000}]');
+select public.import_order_results((select id from public.payroll_periods), '[{"ext_order_code":"MD2045","sale_name":"An Lê","order_profit":200000000,"completed_at":"2026-10-27"},{"ext_order_code":"MD9","sale_name":"Ai Đó","order_profit":1000}]');
 select pg_temp.check((public.import_order_results((select id from public.payroll_periods), '[{"ext_order_code":"MD9","sale_name":"Ai Đó","order_profit":1}]', false)->'unmapped') = '["Ai Đó"]', 'báo tên chưa khớp');
 select public.payroll_compute((select id from public.payroll_periods));
 select pg_temp.check((select commission from public.payslips s join public.profiles p on p.id = s.profile_id where p.email='a@nt.vn') = 22200000, 'hoa hồng lũy tiến 22.200.000');

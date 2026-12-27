@@ -75,7 +75,7 @@ const errors = [];
   // HCNS: hồ sơ nhân sự
   const hr = await login('hr@nt.vn');
   await shot(hr, '/hr/staff', 'staff');
-  await hr.locator('ul li button').filter({ hasText: 'Lê Văn Khơi' }).click(); await hr.waitForTimeout(900);
+  await hr.locator('ul li button').filter({ hasText: 'Lê Văn An' }).click(); await hr.waitForTimeout(900);
   await hr.locator('label:has-text("Số CCCD") input').fill('001099000111');
   await hr.click('button:has-text("Lưu hồ sơ")'); await hr.waitForTimeout(800);
   await hr.click('button:text-is("Hợp đồng")'); await hr.waitForTimeout(500);

@@ -9,8 +9,8 @@ grant execute on all functions in schema pg_temp to authenticated;
 delete from public.notifications where kind = 'acc';
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 create temp table t11 as select public.acc_truck_save(null, '{"name":"Xe thử","is_test":true,"md_xuat_thang":["MD7001"]}', '[
- {"line_key":"A1","md":"MD7000","apt_stt":1,"sale_name":"trungdv22","luong":"A","status":"blocked","level":1,"issues":["x"],"notes":[]},
- {"line_key":"A2","md":"MD7002","apt_stt":2,"sale_name":"trungdv22","luong":"A","status":"ok","level":3,"issues":[],"notes":[]}]') id;
+ {"line_key":"A1","md":"MD7000","apt_stt":1,"sale_name":"saleb22","luong":"A","status":"blocked","level":1,"issues":["x"],"notes":[]},
+ {"line_key":"A2","md":"MD7002","apt_stt":2,"sale_name":"saleb22","luong":"A","status":"ok","level":3,"issues":[],"notes":[]}]') id;
 reset role;
 grant select on t11 to authenticated;
 select pg_temp.check((select count(*) from public.notifications where kind = 'acc') = 0, 'nạp thử không báo sale');

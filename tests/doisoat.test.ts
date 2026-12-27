@@ -12,13 +12,15 @@ test('tiện ích', () => {
 });
 
 const FX = 'tests/fixtures/xe2510.json';
-test('xe 25/10 khớp kết quả skill', { skip: !existsSync(FX) }, () => {
+const fxSaleMap = () => { try { return !!JSON.parse(readFileSync(FX, 'utf8')).sale_map; } catch { return false; } };
+test('xe 25/10 khớp kết quả skill', { skip: !existsSync(FX) || !fxSaleMap() }, () => {
   const fx = JSON.parse(readFileSync(FX, 'utf8'));
   const apt = parseApt(fx.apt), sys = parseKhaiBao(fx.kb), tk = parseTkn(fx.tkn);
   assert.equal(apt.rows.length, 71); assert.equal(tk.length, 71);
-  const map: Record<string, string> = { 'lê thị minh khơi': 'khoile', 'đỗ văn trung': 'trungdv22', 'đắc thị kiều trang': 'trangdtk', 'nguyễn thị linh': 'Linhnt', 'vũ thị huệ': 'huevt',
-    'lê thị phương thúy': 'thuyltp', 'đào bích ngọc': 'ngocdtb', 'trần thị thanh huyền': 'huyenttt' };
-  const acc = (s: string) => map[s.toLowerCase().trim()] || (['khoile', 'trungdv22', 'trangdtk', 'linhnt', 'huevt', 'thuyltp', 'ngocdtb', 'huyenttt', 'huyennk29', 'yenttt'].includes(s.toLowerCase()) ? s : null);
+  // Bản 83: bảng tên sale ↔ tài khoản là dữ liệu nhân sự thật → để trong file mẫu (ngoài repo): sale_map {tên thường: tài khoản}, sale_accs [tài khoản]
+  const map: Record<string, string> = fx.sale_map;
+  const accs = new Set<string>([...Object.values(map), ...(fx.sale_accs || [])].map(x => x.toLowerCase()));
+  const acc = (s: string) => map[s.toLowerCase().trim()] || (accs.has(s.toLowerCase()) ? s : null);
   const r = reconcile(apt.rows, sys, tk, { ...DEFAULT_ACC_CFG, md_xuat_thang: ['MD2421', 'MD2744', 'MD2784', 'MD2785'] }, acc);
   // cặp ghép APT ↔ hệ thống giống skill
   const pairs = fx.baseline.pairs as Record<string, number | null>; let diff = 0;
@@ -51,28 +53,28 @@ const HEAD_APT = ['STT', 'Mã hàng', 'Cân', 'm3', '', '', 'Đơn hàng', 'Sale
 const aptRow = (stt: number, mahang: string, don: string, sale: string, md: string, kb: string, hh: string, ten: string, sl: number, dvt: string, nk: number, gia: number, note: any = gia) =>
   [stt, mahang, '', '', '', '', don, sale, md, '', kb, hh, ten, sl, dvt, 0, nk, gia, gia, 0.08, null, null, null, note, true];
 const APT = [[',', null], HEAD_APT,
-  aptRow(35, 'APT102512-7HN', 'DH5763', 'Linhnt', 'MD2525', 'MD2525-1', 'HH09965', 'Loa gaming có dây', 90, 'Chiếc', 5, 114560),
+  aptRow(35, 'APT102512-7HN', 'DH5763', 'Saled', 'MD2525', 'MD2525-1', 'HH09965', 'Loa gaming có dây', 90, 'Chiếc', 5, 114560),
   aptRow(36, '', '', '', '', 'MD2525-2', 'HH09966', 'Loa gaming bluetooth', 120, 'Chiếc', 5, 131745),
-  aptRow(52, 'APT102348-22HN', 'DH5818', 'khoile', 'MD2415', 'MD2415-2', 'HH10015', 'Giá đỡ cắm hoa', 1500, 'Cái', 0, 1746),
+  aptRow(52, 'APT102348-22HN', 'DH5818', 'salea', 'MD2415', 'MD2415-2', 'HH10015', 'Giá đỡ cắm hoa', 1500, 'Cái', 0, 1746),
   aptRow(53, '', '', '', '', 'MD2415-3', 'HH10016', 'Đồ trang trí cắm hoa', 760, 'Cái', 0, 5820),
   aptRow(54, '', '', '', '', 'MD2415-4', 'HH10017', 'Dụng cụ cắm hoa', 900, 'Cái', 0, 4365),
-  aptRow(69, 'APT102430-1HN', 'DH5814', 'trungdv22', 'MD2411', 'MD2411-1', 'HH10039', 'Túi xách bỉm sữa', 110, 'Cái', 0, 94232, 'CHỐT')];
+  aptRow(69, 'APT102430-1HN', 'DH5814', 'saleb22', 'MD2411', 'MD2411-1', 'HH10039', 'Túi xách bỉm sữa', 110, 'Cái', 0, 94232, 'CHỐT')];
 const HEAD_KB = ['HÌNH ẢNH', 'ẢNH', 'THƯƠNG HIỆU', 'ID ĐƠN', 'USERNAME KHÁCH', 'SALE', 'MÃ KHAI BÁO', 'Tên KHAI BÁO KH yêu cầu', 'HS Code', 'GHI CHÚ', 'SALES NTG', 'ĐƠN HÀNG NTG', 'MÃ HÀNG', 'SỐ KIỆN', 'SỐ LƯỢNG', 'DVT', 'GIÁ TRÊN TỜ KHAI', 'MÃ VẬN ĐƠN', 'TÊN NHÀ CUNG CẤP', 'THUẾ NK', 'VAT', 'Trạng thái khai báo'];
 const kbRow = (id: any, kh: string, sale: string, kb: string, ten: string, sl: number, dvt: string, gia: number, nk: number) => ['', '', '', id, kh, sale, kb, ten, '', '', '', '', '', 1, sl, dvt, gia, '', '', nk, 8, 'Chờ xử lý'];
 const KB = [['NẠP KHI KÊ KHAI'], HEAD_KB,
-  kbRow(2411, 'duongtra', 'Đỗ Văn Trung', 'MD2411-1', 'Túi xách bỉm sữa (túi mẹ và bé)', 110, 'PCE', 97000, 0),
-  kbRow('md2415', 'thuyvuvu', 'Lê Thị Minh Khơi', 'MD2415-2', 'Dụng cụ cắm hoa', 900, 'Cái', 4500, 0),
-  kbRow('MD2415', 'thuyvuvu', 'Lê Thị Minh Khơi', 'MD2415-3', 'Đồ trang trí cắm hoa', 760, 'Cái', 6000, 0),
-  kbRow('mD2415', 'thuyvuvu', 'Lê Thị Minh Khơi', 'MD2415-4', 'Giá đỡ cắm hoa', 1500, 'Cái', 1800, 0),
-  kbRow('MD2525', 'tiendat2603', 'Nguyễn Thị Linh', 'MD2525-1', 'Loa phiên bản bluetooth', 120, 'Chiếc', 135700, 0.05),
-  kbRow('MD2525', 'tiendat2603', 'Nguyễn Thị Linh', 'MD2525-2', 'Loa phiên bản có dây', 90, 'Chiếc', 118000, 0.05)];
+  kbRow(2411, 'khachmau03', 'Đỗ Văn Bê', 'MD2411-1', 'Túi xách bỉm sữa (túi mẹ và bé)', 110, 'PCE', 97000, 0),
+  kbRow('md2415', 'khachmau04', 'Lê Thị Minh An', 'MD2415-2', 'Dụng cụ cắm hoa', 900, 'Cái', 4500, 0),
+  kbRow('MD2415', 'khachmau04', 'Lê Thị Minh An', 'MD2415-3', 'Đồ trang trí cắm hoa', 760, 'Cái', 6000, 0),
+  kbRow('mD2415', 'khachmau04', 'Lê Thị Minh An', 'MD2415-4', 'Giá đỡ cắm hoa', 1500, 'Cái', 1800, 0),
+  kbRow('MD2525', 'khachso2603', 'Nguyễn Thị Mẫu Linh', 'MD2525-1', 'Loa phiên bản bluetooth', 120, 'Chiếc', 135700, 0.05),
+  kbRow('MD2525', 'khachso2603', 'Nguyễn Thị Mẫu Linh', 'MD2525-2', 'Loa phiên bản có dây', 90, 'Chiếc', 118000, 0.05)];
 
 test('bản 23: đọc nháp APT + file xe theo tiêu đề', () => {
   const a = parseApt(APT).rows, s = parseKhaiBao(KB);
   assert.equal(a.length, 6); assert.deepEqual(a.map(r => r.ma_kb), ['MD2525-1', 'MD2525-2', 'MD2415-2', 'MD2415-3', 'MD2415-4', 'MD2411-1']);
-  assert.equal(a[1].md_apt, 'MD2525'); assert.equal(a[1].sale_apt, 'Linhnt'); assert.equal(a[0].gia_note, null, 'NOTE = giá nháp → không coi là giá sale ghi');
+  assert.equal(a[1].md_apt, 'MD2525'); assert.equal(a[1].sale_apt, 'Saled'); assert.equal(a[0].gia_note, null, 'NOTE = giá nháp → không coi là giá sale ghi');
   assert.deepEqual(s.map(r => r.md), ['MD2411', 'MD2415', 'MD2415', 'MD2415', 'MD2525', 'MD2525']);
-  assert.equal(s[0].sale, 'Đỗ Văn Trung', 'cột SALE theo tiêu đề'); assert.equal(s[0].ma_kh, 'duongtra', 'USERNAME KHÁCH');
+  assert.equal(s[0].sale, 'Đỗ Văn Bê', 'cột SALE theo tiêu đề'); assert.equal(s[0].ma_kh, 'khachmau03', 'USERNAME KHÁCH');
 });
 
 test('bản 23: ghép mã khai báo → mã đơn + SL, biên đúng 3%', () => {
@@ -223,7 +225,7 @@ test('file xe lệch cột ID ĐƠN ↔ USERNAME — lấy đơn theo mã khai b
   const row = (don: any, kh: any, kb: string, ten: string) => ['', '', don, kh, 'Sale A', kb, ten, '', '', 10, 'Chiếc', 1000];
   const sys = parseKhaiBao([['NẠP KHI KÊ KHAI'], H,
     row(2406, 'khachdung', 'MD2406-1', 'Hàng 1'),
-    row(2604, '0866445988', 'MD2604-1', 'Hàng 2'),          // username là số điện thoại — giữ nguyên
+    row(2604, '0866000988', 'MD2604-1', 'Hàng 2'),          // username là số điện thoại — giữ nguyên
     row('khachA', 2689, 'MD2689-1', 'Hàng 3'),               // đảo cột
     row('khach2603', 2329, 'MD2329-2', 'Hàng 4'),            // đảo cột, username có số → trước đây đọc thành MD2603
     row('khach123', 'MD2707', 'MD2707-1', 'Hàng 5'),         // đảo cột, username có số → trước đây đọc thành MD123
@@ -233,7 +235,7 @@ test('file xe lệch cột ID ĐƠN ↔ USERNAME — lấy đơn theo mã khai b
   ]);
   const by = (kb: string) => sys.find(s => s.ma_dong === kb)!;
   assert.deepEqual([by('MD2406-1').md, by('MD2406-1').ma_kh, by('MD2406-1').flags], ['MD2406', 'khachdung', []]);
-  assert.deepEqual([by('MD2604-1').md, by('MD2604-1').ma_kh], ['MD2604', '0866445988']);
+  assert.deepEqual([by('MD2604-1').md, by('MD2604-1').ma_kh], ['MD2604', '0866000988']);
   assert.deepEqual([by('MD2689-1').md, by('MD2689-1').ma_kh, by('MD2689-1').flags], ['MD2689', 'khachA', ['dao_cot']]);
   assert.deepEqual([by('MD2329-2').md, by('MD2329-2').ma_kh], ['MD2329', 'khach2603']);
   assert.deepEqual([by('MD2707-1').md, by('MD2707-1').ma_kh], ['MD2707', 'khach123']);

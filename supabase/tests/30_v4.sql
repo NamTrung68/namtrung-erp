@@ -16,8 +16,8 @@ reset role;
 
 -- Đồng bộ khách: khớp SĐT → cập nhật mã hệ thống + ngày đơn cuối; tạo mới khi bật
 select pg_temp.as_user('namtrung20266@gmail.com'); set role authenticated;
-select pg_temp.check((public.import_customers('[{"sys_code":"kh-0099","phone":"0888886812","days_no_order":"20","order_count":"7"},{"sys_code":"X1","phone":"0911000111"}]'::jsonb, false)->>'updated')::int = 1, 'đồng bộ 1 khách');
-select pg_temp.check((select sys_code = 'KH-0099' and sys_last_order_date = app.vn_today() - 20 and sys_order_count = 7 from public.customers where phone_norm = '0888886812'), 'đã ghi mã + ngày');
+select pg_temp.check((public.import_customers('[{"sys_code":"kh-0099","phone":"0888000812","days_no_order":"20","order_count":"7"},{"sys_code":"X1","phone":"0911000111"}]'::jsonb, false)->>'updated')::int = 1, 'đồng bộ 1 khách');
+select pg_temp.check((select sys_code = 'KH-0099' and sys_last_order_date = app.vn_today() - 20 and sys_order_count = 7 from public.customers where phone_norm = '0888000812'), 'đã ghi mã + ngày');
 select pg_temp.check((public.import_customers('[{"sys_code":"KH-5001","contact_name":"Anh Tùng","phone":"0912345678","sale":"Sale B","customer_type":"Nhà buôn","days_no_order":"200"}]'::jsonb, true)->>'created')::int = 1, 'tạo khách mới');
 select pg_temp.check((select owner_id = (select id from public.profiles where email = 'b@nt.vn') and stage = 'kho_ngu' and source = 'du_lieu_cu' from public.customers where sys_code = 'KH-5001'), 'gán đúng sale + kho ngủ');
 reset role;

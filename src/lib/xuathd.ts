@@ -154,19 +154,19 @@ export function soRows(items: any[], lines: any[], personName: (id: string) => s
 
 // ---------- File mẫu để nạp đúng cột ----------
 export const TPL_SO: any[][] = [['STT', 'Mã hàng', 'Tên hàng hoá', 'Đơn vị tính', 'Thuế suất', 'Số lượng nhập', 'Đơn giá nhập', 'Số hóa đơn', 'Ký hiệu HĐ', 'Ngày nhập', 'Tên nhà cung cấp', 'ID', 'NVKD', 'USER', 'Đơn giá xuất'],
-  [1, 'HH00001-2080-2026', 'Hộp đựng giấy vải polyester, KT 18*12*9.5cm, mới 100%', 'Chiếc', 0.08, 400, 50000, 2080, '1C26TAP', '30/10/2026', 'CÔNG TY TNHH APT', 'MD2638', 'Lê Thị Minh Khơi', 'manhhuynh', 54000],
-  [2, 'HH00002-2080-2026', 'Cốc sứ trắng men 350ml, mới 100%', 'Cái', 0.1, 120, 70000, 2080, '1C26TAP', '30/10/2026', 'CÔNG TY TNHH APT', 'MD2638', 'Lê Thị Minh Khơi', 'manhhuynh', 80000]];
+  [1, 'HH00001-2080-2026', 'Hộp đựng giấy vải polyester, KT 18*12*9.5cm, mới 100%', 'Chiếc', 0.08, 400, 50000, 2080, '1C26TAP', '30/10/2026', 'CÔNG TY TNHH APT', 'MD2638', 'Lê Thị Minh An', 'khachmau05', 54000],
+  [2, 'HH00002-2080-2026', 'Cốc sứ trắng men 350ml, mới 100%', 'Cái', 0.1, 120, 70000, 2080, '1C26TAP', '30/10/2026', 'CÔNG TY TNHH APT', 'MD2638', 'Lê Thị Minh An', 'khachmau05', 80000]];
 export const TPL_ORDERS: any[][] = [['Mã đơn hàng', 'Username', 'Sale', 'Tên hàng', 'Số lượng', 'Đơn giá xuất'],
-  ['MD2638', 'manhhuynh', 'Lê Thị Minh Khơi', 'Hộp đựng giấy vải polyester', 400, 54000],
-  ['MD2638', 'manhhuynh', 'Lê Thị Minh Khơi', 'Cốc sứ trắng men 350ml', 120, 80000],
-  ['MD2474', 'lethucphuong11', 'Vũ Thị Thúy', '', '', '']];
+  ['MD2638', 'khachmau05', 'Lê Thị Minh An', 'Hộp đựng giấy vải polyester', 400, 54000],
+  ['MD2638', 'khachmau05', 'Lê Thị Minh An', 'Cốc sứ trắng men 350ml', 120, 80000],
+  ['MD2474', 'khachmau11', 'Vũ Thị Mẫu', '', '', '']];
 /** Bản 49: 18 cột — trùng thứ tự file "Xuất Excel" ở trang Pháp nhân để xuất → sửa → nạp lại. Cột (chỉ xem) bỏ qua khi nạp */
 export const BUYER_HEAD = ['MST', 'Tên đơn vị', 'Địa chỉ', 'Mail nhận HĐ', 'Username', 'Mặc định', 'Khách ERP (chỉ xem)', 'Sale (chỉ xem)', 'Số phiếu đã dùng (chỉ xem)', 'Cảnh báo (chỉ xem)', 'Ghi chú',
   'Người đại diện', 'Chức vụ', 'Địa chỉ giao hàng', 'Mã HĐ nguyên tắc', 'Ngày HĐ nguyên tắc', 'Người nhận chuyển phát', 'SĐT nhận'];
 export const TPL_BUYERS: any[][] = [BUYER_HEAD,
   ['0700871570', 'CÔNG TY TNHH ABC', 'Số 1 Đê La Thành, Phường Ô Chợ Dừa, Thành phố Hà Nội', 'ketoan@abc.vn', 'abc_shop', '★', '', '', '', '', '',
     'Ông Nguyễn Văn B', 'Giám đốc', 'Kho số 5 ngõ 10 Láng Hạ, Hà Nội', '28/08/2026/HĐNTHH/NT/ABC', '28/08/2026', 'Chị Lan (kế toán)', '0912345678'],
-  ['001190005010', 'Nguyễn Văn A (cá nhân, MST = số CCCD 12 số)', 'Hà Nội', 'a@gmail.com', 'nguyenvana', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+  ['001100000010', 'Nguyễn Văn A (cá nhân, MST = số CCCD 12 số)', 'Hà Nội', 'a@gmail.com', 'nguyenvana', '', '', '', '', '', '', '', '', '', '', '', '', ''],
   ['0109999999', '', '', '-', 'abc_shop', '', '', '', '', '', 'VD dòng cập nhật: tên trống = giữ tên cũ; "-" ở Mail = xóa email', '', '', '', '', '', '', '0987654321']];
 export const TPL_BUYERS_GUIDE: any[][] = [['Cột', 'Bắt buộc', 'Ô để trống thì', 'Ghi chú'],
   ['MST', 'Có', '—', '10 số, 10-3 số, hoặc CCCD 12 số. Cùng Username + MST = cập nhật dòng đã có, không tạo trùng'],

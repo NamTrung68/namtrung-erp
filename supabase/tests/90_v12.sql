@@ -11,8 +11,8 @@ select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select public.acc_invoice_save('{"ky_hieu":"C26TYT","so_hd":"00009001","ngay":"2026-11-02","mst_ban":"0110746961"}',
   '[{"stt":1,"hh":"HH60","ten":"Hàng 60","sl":10,"dg":100,"tt":1000,"vat":"8%","line_id":null,"result":"khong_thuoc_xe"}]');
 create temp table t12 as select public.acc_truck_save(null, '{"name":"Xe 12"}', '[
- {"line_key":"A1","md":"MD8000","apt_stt":1,"sale_name":"trungdv22","luong":"A","status":"ok","level":3,"hh":"HH50","gia_khach":103,"gia_nhap":100,"gia_ap_dung":100,"sl_apt":100,"sl_tk":100,"gia_tk_nh":95,"tnk_dv":2.5,"issues":[],"notes":[]},
- {"line_key":"A2","md":"MD8001","apt_stt":2,"sale_name":"trungdv22","luong":"A","status":"ok","level":3,"hh":"HH60","gia_khach":103,"gia_nhap":100,"gia_ap_dung":100,"sl_apt":10,"sl_tk":10,"issues":[],"notes":[]}]') id;
+ {"line_key":"A1","md":"MD8000","apt_stt":1,"sale_name":"saleb22","luong":"A","status":"ok","level":3,"hh":"HH50","gia_khach":103,"gia_nhap":100,"gia_ap_dung":100,"sl_apt":100,"sl_tk":100,"gia_tk_nh":95,"tnk_dv":2.5,"issues":[],"notes":[]},
+ {"line_key":"A2","md":"MD8001","apt_stt":2,"sale_name":"saleb22","luong":"A","status":"ok","level":3,"hh":"HH60","gia_khach":103,"gia_nhap":100,"gia_ap_dung":100,"sl_apt":10,"sl_tk":10,"issues":[],"notes":[]}]') id;
 select pg_temp.check(public.acc_relink_truck((select id from t12)) = 1, 'ghép HĐ về trước');
 reset role;
 grant select on t12 to authenticated;
