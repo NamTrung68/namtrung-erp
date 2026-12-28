@@ -1,7 +1,7 @@
 // Bản 24 — Màn hình Hóa đơn theo bộ phận, khớp luồng 3 chu kỳ (đặc tả 02/11/2026)
 //  · Sale  (#/hd)     : tab = hàng việc cần làm; "Sẵn sàng xuất" gom khách → đơn → mã khai báo; xuất theo đơn / gộp đơn / chọn mã
 //  · Kế toán (#/hd/kt): 4 khối theo thứ tự trong ngày — ① Xe & HĐ APT ② Yêu cầu mới → export MISA ③ PDF nháp ④ Chờ ký
-//  · Quản lý (#/hd/ql): duyệt giá biên > 4%, báo cáo tồn HĐ đầu vào theo sale
+//  · Quản lý (#/hd/ql): Sổ hóa đơn Nhập – Xuất – Tồn + duyệt giá biên > 4% — xem SoHd.tsx (bản 86)
 import React, { useMemo, useState } from 'react';
 import { Layout } from '../../components/Layout';
 import { Badge, Button, Card, cx, Empty, Field, Input, Loading, Select, Stat, StatusChips, Tabs, ask, toast, useAction, useLoad } from '../../components/ui';
@@ -12,7 +12,7 @@ import { downloadMau, MAU, type MauKind } from '../../lib/mau';
 import { Money } from '../acc/common';
 import { khLaDon } from '../../lib/doisoat';
 import { ImportTruck } from '../acc/Acc';
-import { BIEN_CAM, BIEN_DUYET, ImportSo, InvoiceDetail, InvoiceEditor, LechModal, OST, SignBox, TonReport, TraCuu, exportMisaFile, nextStep } from '../out/Out';
+import { BIEN_CAM, BIEN_DUYET, ImportSo, InvoiceDetail, InvoiceEditor, LechModal, OST, SignBox, TraCuu, exportMisaFile, nextStep } from '../out/Out';
 import { BulkInvoices } from '../out/Bulk';
 import { UploadHdPdf } from '../out/HdFiles';
 import { ImportHd } from './ImportHd';
@@ -446,22 +446,15 @@ export function HdLuuTru() {
   </Layout>;
 }
 
-// ================= QUẢN LÝ =================
-export function HdQuanLy() {
-  const a = useApp(); const { run } = useAction(); const [rev, setRev] = useState(0); const [open, setOpen] = useState<string | null>(null);
-  const approver = a.isAdmin || a.has('ke_toan', 'tp_kd', 'bgd') || (a.settings.accounting?.approver_ids || []).includes(a.me.id);
-  const duyet = useInv(['cho_duyet_gia'], {}, [rev]);
-  const approve = (ids: string[]) => run(async () => { await db.rpc('out_price_approve', { p_ids: ids, p_note: null }); setRev(x => x + 1); }, 'Đã duyệt giá');
-  if (!a.isLead && !approver) return <Layout title="Duyệt giá & tồn HĐ"><Card>Dành cho Trưởng nhóm / Trưởng phòng / Kế toán.</Card></Layout>;
-  const rows = duyet.data || [];
-  return <Layout title="Duyệt giá & tồn HĐ">
-    <Block title="Chờ duyệt giá" sub="Yêu cầu có dòng biên trên 4% so với giá APT. Dưới 2% hệ thống đã chặn, 2–4% không cần duyệt."
-      actions={approver && rows.length > 1 ? <Button variant="primary" onClick={() => approve(rows.map(v => v.id))}>Duyệt tất cả ({rows.length})</Button> : null} tone={rows.length ? 'amber' : undefined}>
-      <InvRows pk="ql_duyet" rows={rows} loading={duyet.loading} onOpen={setOpen} empty="Không có yêu cầu chờ duyệt giá" action={approver ? v => <Button size="sm" variant="primary" onClick={() => approve([v.id])}>Duyệt</Button> : undefined} />
-    </Block>
-    <Block title="Tồn HĐ đầu vào chưa xuất" sub="Hàng đã có HĐ APT nhưng sale chưa tạo yêu cầu xuất HĐ."><div className="p-4"><TonReport /></div></Block>
-    {open && <InvoiceDetail id={open} acc={a.isAdmin || a.has('ke_toan')} onClose={() => setOpen(null)} onChanged={() => setRev(x => x + 1)} />}
-  </Layout>;
+// ================= DUYỆT GIÁ (tab trong Sổ hóa đơn — bản 86) =================
+export const laNguoiDuyetGia = (a: ReturnType<typeof useApp>) => a.isAdmin || a.has('ke_toan', 'tp_kd', 'bgd') || (a.settings.accounting?.approver_ids || []).includes(a.me.id);
+export function DuyetGia({ rev, onOpen, onChanged }: { rev: number; onOpen: (id: string) => void; onChanged: () => void }) {
+  const a = useApp(); const { run } = useAction(); const approver = laNguoiDuyetGia(a); const duyet = useInv(['cho_duyet_gia'], {}, [rev]); const rows = duyet.data || [];
+  const approve = (ids: string[]) => run(async () => { await db.rpc('out_price_approve', { p_ids: ids, p_note: null }); onChanged(); }, 'Đã duyệt giá');
+  return <Block title="Chờ duyệt giá" sub="Yêu cầu có dòng biên trên 4% so với giá APT. Dưới 2% hệ thống đã chặn, 2–4% không cần duyệt."
+    actions={approver && rows.length > 1 ? <Button variant="primary" onClick={() => approve(rows.map(v => v.id))}>Duyệt tất cả ({rows.length})</Button> : null} tone={rows.length ? 'amber' : undefined}>
+    <InvRows pk="ql_duyet" rows={rows} loading={duyet.loading} onOpen={onOpen} empty="Không có yêu cầu chờ duyệt giá" action={approver ? v => <Button size="sm" variant="primary" onClick={() => approve([v.id])}>Duyệt</Button> : undefined} />
+  </Block>;
 }
 
 /** Bản 28b: kế toán xuất Excel toàn bộ dòng HĐ chính thức APT đã nạp — kiểm tiền VAT Nam Trung dự kiến xuất cho khách */
