@@ -213,7 +213,7 @@ export function DocsBar({ rows, sel, setSel, onChanged, onShip }: { rows: any[];
 }
 
 /** Tab "Đã ký" của sale: lọc theo trạng thái hồ sơ + chọn nhiều + cột chứng từ */
-export function KyList({ data, render, onShip }: { data: any[] | null | undefined; onShip?: (ids: string[], clear: () => void) => void; render: (rows: any[], sel: Record<string, boolean>, onSel: (id: string, on: boolean) => void, st: Record<string, DocSt>, reload: () => void) => React.ReactNode }) {
+export function KyList({ data, render, onShip, timNgoai = false }: { data: any[] | null | undefined; timNgoai?: boolean; onShip?: (ids: string[], clear: () => void) => void; render: (rows: any[], sel: Record<string, boolean>, onSel: (id: string, on: boolean) => void, st: Record<string, DocSt>, reload: () => void) => React.ReactNode }) {
   const [q, setQ] = useState(''); const [sel, setSel] = useState<Record<string, boolean>>({}); const [hs, setHs] = useState<HsKey | ''>(''); const [sc, setSc] = useState<HsScanKey | 'cung_chua' | ''>('');
   const [st, setSt] = useState<Record<string, DocSt>>({}); const [rev, setRev] = useState(0); const reload = () => setRev(x => x + 1);
   const ids = useMemo(() => (data || []).map(v => v.id), [data]);
@@ -223,8 +223,9 @@ export function KyList({ data, render, onShip }: { data: any[] | null | undefine
   const cntSc = useMemo(() => { const c: Record<string, number> = { chua: 0, thieu: 0, du: 0, cung_chua: 0 }; base.forEach(v => { c[scanKey(st[v.id]?.scan)]++; if (!st[v.id]?.scan?.cung_at) c.cung_chua++; }); return c; }, [base, st]);
   const rows = useMemo(() => base.filter(v => (!hs || hsOf(st[v.id]) === hs) && (!sc || (sc === 'cung_chua' ? !st[v.id]?.scan?.cung_at : scanKey(st[v.id]?.scan) === sc))), [base, hs, sc, st]);
   return <>
-    <div className="mb-2 flex flex-wrap items-center gap-2"><Input className="max-w-sm" placeholder="🔎 Tìm số HĐ, ID đơn (cả đơn), tên / MST khách…" value={q} onChange={e => setQ(e.target.value)} />
-      <span className="text-xs text-ink-500">Gõ ID đơn → “Chọn tất cả đang lọc” để xuất chứng từ cả đơn.</span></div>
+    {/* Bản 85: timNgoai = màn hình đã có bộ lọc chung (LocHd) → không hiện thêm ô tìm riêng */}
+    <div className="mb-2 flex flex-wrap items-center gap-2">{!timNgoai && <Input className="max-w-sm" placeholder="🔎 Tìm số HĐ, ID đơn (cả đơn), tên / MST khách…" value={q} onChange={e => setQ(e.target.value)} />}
+      <span className="text-xs text-ink-500">{timNgoai ? 'Lọc theo mã đơn' : 'Gõ ID đơn'} → “Chọn tất cả đang lọc” để xuất chứng từ cả đơn.</span></div>
     <div className="mb-2 flex flex-wrap gap-1.5 text-xs">
       <button onClick={() => setHs('')} className={cx('rounded-full border px-3 py-1 font-semibold', !hs ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-200 bg-white text-ink-700')}>Tất cả {base.length}</button>
       {(Object.keys(HS) as HsKey[]).map(k => <button key={k} onClick={() => setHs(k)} className={cx('rounded-full border px-3 py-1 font-semibold', hs === k ? 'ring-2 ring-brand-400' : '', HS[k][2])}>{HS[k][1]} {HS[k][0]} · {cnt[k]}</button>)}</div>

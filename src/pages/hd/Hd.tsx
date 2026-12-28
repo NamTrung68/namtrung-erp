@@ -4,7 +4,7 @@
 //  · Quản lý (#/hd/ql): duyệt giá biên > 4%, báo cáo tồn HĐ đầu vào theo sale
 import React, { useMemo, useState } from 'react';
 import { Layout } from '../../components/Layout';
-import { Badge, Button, Card, cx, Empty, Field, Input, Loading, Select, Stat, Tabs, ask, toast, useAction, useLoad } from '../../components/ui';
+import { Badge, Button, Card, cx, Empty, Field, Input, Loading, Select, Stat, StatusChips, Tabs, ask, toast, useAction, useLoad } from '../../components/ui';
 import { db } from '../../lib/sb';
 import { go, useApp, useRoute } from '../../state';
 import { fmtDate, fmtDateTime, money, num } from '../../lib/format';
@@ -28,6 +28,7 @@ import { Pager, usePager } from '../../components/Pager';
 import { PnTag, pnCheck, pnLabel, type PnCheck } from './PnCheck';
 import { TkBtn, useTkSt } from './ToKhai';
 import { ZaloSendBtn } from '../../components/ZaloSend';
+import { LocHd, useLoc, type Loc } from './LocHd';
 import { DaLoai, askLyDo, idsChuaGhepHd } from './LoaiHd';
 
 // ---------------- dùng chung ----------------
@@ -75,7 +76,8 @@ function InvRows({ rows, loading, onOpen, empty, action, sale = false, sel, onSe
           {v.mds && String(v.mds).split(/,\s*/).length > 4 && <span className="text-ink-400">+{String(v.mds).split(/,\s*/).length - 4} đơn</span>}
           {(!sale || a.isAdmin || a.seesTeam) && v.sale_id ? <span className="text-ink-500">Sale <b className="font-semibold text-ink-800">{a.personName(v.sale_id) || '—'}</b></span> : null}
           {pn && <PnTag c={(pnc as any)?.[v.id]} />}</div>
-        {v.mas && <div className="mt-1 flex flex-wrap items-center gap-1 text-[11.5px]">{v.hds && <span className="rounded-md bg-ink-900 px-1.5 py-0.5 font-semibold text-white">HĐ {v.hds}</span>}{String(v.mas).split(', ').slice(0, 6).map((m: string) => <span key={m} className="rounded-md bg-brand-50 px-1.5 py-0.5 font-mono text-brand-800">{m}</span>)}{String(v.mas).split(', ').length > 6 && <span className="text-ink-400">+{String(v.mas).split(', ').length - 6} mã</span>}</div>}</div>
+        {v.mas && <div className="mt-1 flex flex-wrap items-center gap-1 text-[11.5px]">{v.hds && <span className="rounded-md bg-ink-900 px-1.5 py-0.5 font-semibold text-white">HĐ {v.hds}</span>}{String(v.mas).split(', ').slice(0, 6).map((m: string) => <span key={m} className="rounded-md bg-brand-50 px-1.5 py-0.5 font-mono text-brand-800">{m}</span>)}{String(v.mas).split(', ').length > 6 && <span className="text-ink-400">+{String(v.mas).split(', ').length - 6} mã</span>}</div>}
+        {v.hang_khop?.length > 0 && <div className="mt-1 space-y-0.5 text-xs text-ink-700">{v.hang_khop.slice(0, 3).map((t: string) => <div key={t} className="line-clamp-1" title={t}>🔎 {t}</div>)}{v.hang_khop.length > 3 && <div className="text-ink-400">+{v.hang_khop.length - 3} mặt hàng khớp</div>}</div>}</div>
       <div className="flex-1 text-[17px] font-bold sm:w-32 sm:flex-none sm:text-right sm:text-[15px] tabular-nums text-ink-900">{money(tong)}{v.bien_max != null && Number(v.bien_max) > BIEN_DUYET && <div className="text-[11px] font-semibold text-amber-700">biên {pctTxt(Number(v.bien_max))}</div>}</div>
       <div className="w-48">{v.misa_at && v.status === 'cho_nhap' && !(v.misa && v.misa.st !== 'da_xoa') ? <Badge color="amber">Đã export — chờ PDF nháp</Badge> : <SBadge s={v.status} />}<MisaTag v={v} />
         {v.status === 'da_ky' && v.ma_tra_cuu && <div className="mt-1"><TraCuu ma={v.ma_tra_cuu} /><div className="mt-1"><KyBtn v={v} /></div></div>}
@@ -116,7 +118,8 @@ export function HdSale() {
   React.useEffect(() => { if (query.tab) go2(query.tab); }, [query.tab]); // bản 40: thông báo chuyển phát mở thẳng tab
   const close = () => { setOpen(null); if (location.hash.includes('inv=')) go('/hd'); };
   const { data: saleOpts } = useLoad(() => a.seesTeam ? db.rpc<any[]>('out_sale_opts') : Promise.resolve([]), []);
-  const { data: cnt } = useLoad(() => db.rpc<any>('out_invoices_page', { p: { limit: 0, sale, hd } }), [sale, hd, rev]);
+  const lc = useLoc(); const loc = lc.gui; const dangLoc = !!loc; // bản 85: bộ lọc dùng chung cho 4 tab phiếu
+  const { data: cnt } = useLoad(() => db.rpc<any>('out_invoices_page', { p: { limit: 0, sale, hd, loc } }), [sale, hd, rev, JSON.stringify(loc)]);
   const { data: st } = useLoad(() => db.rpc<any>('out_items_stats', { p_mode: 'mine' }), [rev]);
   const c = (k: string) => Number(cnt?.counts?.[k] || 0);
   const { data: cp } = useShipCounts([rev]);
@@ -126,7 +129,7 @@ export function HdSale() {
     ['duyet', <>Chờ tôi duyệt nháp {c('da_nhap') > 0 && <Badge color="red">{c('da_nhap')}</Badge>}</>],
     ['tra', <>Bị trả / chờ duyệt giá {c('tra_sua') + c('cho_duyet_gia') + c('soan') > 0 && <Badge color="red">{c('tra_sua') + c('cho_duyet_gia') + c('soan')}</Badge>}</>],
     ['dang', <>Đang xử lý <Badge>{c('cho_nhap') + c('xac_nhan_ky')}</Badge></>],
-    ['ky', 'Đã ký'],
+    ['ky', <>Đã ký {dangLoc && <Badge>{c('da_ky')}</Badge>}</>],
     ['cp', <>📦 Chuyển phát HĐ {Number(cp?.qua_han || 0) > 0 ? <Badge color="red">⏰ {cp.qua_han}</Badge> : Number(cp?.mo || 0) > 0 ? <Badge>{cp.mo}</Badge> : null}</>],
   ];
   const reload = () => setRev(x => x + 1);
@@ -136,31 +139,35 @@ export function HdSale() {
     <Button onClick={() => go('/acc/mine')}>Đối soát xe của tôi</Button></div>}>
     <Tabs value={tab} onChange={go2} tabs={tabs} />
     <div className="mt-4">
+      {['duyet', 'tra', 'dang', 'ky'].includes(tab) && <LocHd lc={lc} />}
       {tab === 'ready' && <Ready sale={sale} hd={hd} rev={rev} onChanged={reload} />}
-      {tab === 'duyet' && <SaleList statuses={['da_nhap']} sale={sale} hd={hd} rev={rev} onOpen={setOpen} send empty="Không có bản nháp nào chờ bạn" hint="Bấm 📤 Gửi khách (Zalo) để gửi PDF nháp + lời nhắn vào nhóm Zalo của khách. Khách xác nhận → mở yêu cầu → Chốt, hoặc Yêu cầu sửa." />}
-      {tab === 'tra' && <SaleList statuses={['tra_sua', 'cho_duyet_gia', 'soan']} sale={sale} hd={hd} rev={rev} onOpen={setOpen} empty="Không có yêu cầu bị trả hay chờ duyệt" hint="Trả sửa: bấm Sửa rồi gửi lại (lên phiên bản mới). Chờ duyệt giá: biên > 4%, chờ quản lý duyệt. Đang soạn: chưa gửi kế toán." />}
-      {tab === 'dang' && <SaleList statuses={['cho_nhap', 'xac_nhan_ky']} sale={sale} hd={hd} rev={rev} onOpen={setOpen} empty="Không có yêu cầu đang ở phía kế toán" hint="Đã gửi → kế toán export MISA → có nháp sẽ chuyển sang tab Chờ tôi duyệt. Đã chốt → chờ kế toán ký." />}
-      {tab === 'ky' && <KyTab sale={sale} hd={hd} rev={rev} onOpen={setOpen} onShipped={reload} />}
+      {tab === 'duyet' && <SaleList statuses={['da_nhap']} loc={loc} sale={sale} hd={hd} rev={rev} onOpen={setOpen} send empty="Không có bản nháp nào chờ bạn" hint="Bấm 📤 Gửi khách (Zalo) để gửi PDF nháp + lời nhắn vào nhóm Zalo của khách. Khách xác nhận → mở yêu cầu → Chốt, hoặc Yêu cầu sửa." />}
+      {tab === 'tra' && <SaleList statuses={['tra_sua', 'cho_duyet_gia', 'soan']} loc={loc} sale={sale} hd={hd} rev={rev} onOpen={setOpen} empty="Không có yêu cầu bị trả hay chờ duyệt" hint="Trả sửa: bấm Sửa rồi gửi lại (lên phiên bản mới). Chờ duyệt giá: biên > 4%, chờ quản lý duyệt. Đang soạn: chưa gửi kế toán." />}
+      {tab === 'dang' && <SaleList statuses={['cho_nhap', 'xac_nhan_ky']} loc={loc} sale={sale} hd={hd} rev={rev} onOpen={setOpen} empty="Không có yêu cầu đang ở phía kế toán" hint="Đã gửi → kế toán export MISA → có nháp sẽ chuyển sang tab Chờ tôi duyệt. Đã chốt → chờ kế toán ký." />}
+      {tab === 'ky' && <KyTab loc={loc} sale={sale} hd={hd} rev={rev} onOpen={setOpen} onShipped={reload} />}
       {tab === 'cp' && <ShipList sale={sale} rev={rev} onChanged={reload} />}
     </div>
     {open && <InvoiceDetail id={open} acc={false} onClose={close} onChanged={reload} />}
   </Layout>;
 }
-function SaleList({ statuses, sale, hd, rev, onOpen, empty, hint, send }: { statuses: string[]; sale: string; hd: string; rev: number; onOpen: (id: string) => void; empty: string; hint: string; send?: boolean }) {
+function SaleList({ statuses, loc, sale, hd, rev, onOpen, empty, hint, send }: { statuses: string[]; loc: Loc | null; sale: string; hd: string; rev: number; onOpen: (id: string) => void; empty: string; hint: string; send?: boolean }) {
   const [r2, setR2] = useState(0);
-  const { data, loading } = useInv(statuses, { sale, hd, ...(statuses.includes('da_ky') ? { dir: 'desc' } : {}) }, [rev, r2]); // đã ký: mới nhất lên đầu
+  const { data, loading } = useInv(statuses, { sale, hd, loc }, [rev, r2]);
+  const [st, setSt] = useState(''); const rows = (data || []).filter(v => !st || v.status === st); // tab gộp nhiều trạng thái → chọn riêng từng loại
   // bản 67: nút Gửi khách (Zalo) ngay trên dòng có PDF nháp
-  return <><p className="mb-3 text-sm text-ink-600">{hint}</p><Card bodyClass="p-0"><InvRows rows={data || []} loading={loading} onOpen={onOpen} empty={empty} sale pk={'hd_sale_' + statuses.join('_')} pn={!statuses.includes('da_ky')}
+  return <><p className="mb-3 text-sm text-ink-600">{hint}</p>
+    {statuses.length > 1 && <StatusChips value={st} onChange={setSt} items={[['', 'Tất cả', (data || []).length, 'dark'], ...statuses.map(s => [s, OST[s]?.[0] || s, (data || []).filter(v => v.status === s).length, 'gray'] as [string, string, number, string])]} />}
+    <Card bodyClass="p-0"><InvRows rows={rows} loading={loading} onOpen={onOpen} empty={loc ? 'Không có phiếu nào khớp bộ lọc ở tab này' : empty} sale pk={'hd_sale_' + statuses.join('_')} pn
     action={send ? (v => v.nhap_v ? <ZaloSendBtn v={v} kind="nhap" onSent={() => setR2(x => x + 1)} /> : null) : undefined} /></Card></>;
 }
 
 /** Bản 35: Đã ký — bấm mã tra cứu xem HĐ trên MISA; cột chứng từ xuất nhanh ĐĐH / BBGN / HĐ mua bán / HĐ nguyên tắc (1 HĐ, cả đơn, nhiều HĐ) */
-function KyTab({ sale, hd, rev, onOpen, onShipped, limit }: { sale: string; hd: string; rev: number; onOpen: (id: string) => void; onShipped?: () => void; limit?: number }) {
-  const { data, loading } = useInv(['da_ky'], { sale, hd, dir: 'desc', limit: limit || 500 }, [rev]); // bản 45: đã phân trang → lấy 500 HĐ mới nhất (thay cho màn Lưu trữ riêng)
+function KyTab({ loc, sale, hd, rev, onOpen, onShipped, limit }: { loc: Loc | null; sale: string; hd: string; rev: number; onOpen: (id: string) => void; onShipped?: () => void; limit?: number }) {
+  const { data, loading } = useInv(['da_ky'], { sale, hd, loc, dir: 'desc', limit: limit || 500 }, [rev]); // bản 45: đã phân trang → lấy 500 HĐ mới nhất (thay cho màn Lưu trữ riêng)
   const [ship, setShip] = useState<{ ids: string[]; clear: () => void } | null>(null);
   const tk = useTkSt(data); // bản 80: tình trạng tờ khai hải quan của từng phiếu
   return <><p className="mb-3 text-sm text-ink-600">Bấm mã tra cứu (ô xanh) để xem HĐ trên MISA, <b>⬇ Tải HĐ (PDF)</b> để tải bản đã ký (lưu sẵn trên Drive công ty), <b>📑 Tờ khai</b> để xem / tải / gửi khách tờ khai hải quan của đúng các mặt hàng trên HĐ. Cột bên phải: 🧾 Đơn đặt hàng · 🚚 Biên bản giao nhận · 📜 HĐ mua bán / 🤝 HĐ nguyên tắc · 🗂️ Cả bộ (ĐĐH + BBGN + HĐ đã ký) — ô có ✓ là đã tải. Dưới biểu tượng là <b>trạng thái hồ sơ</b>; bấm ⋯ để đánh dấu đã gửi khách hoặc tải bản đã ký lên. Ngày chứng từ = ngày HĐ đã ký.</p>
-    <KyList data={data} onShip={(ids, clear) => setShip({ ids, clear })} render={(rows, sel, onSel, st, reload) => <Card bodyClass="p-0"><InvRows rows={rows} loading={loading} onOpen={onOpen} empty="Chưa có HĐ đã ký" sale xe sel={sel} onSel={onSel} pk="hd_ky"
+    <KyList data={data} timNgoai onShip={(ids, clear) => setShip({ ids, clear })} render={(rows, sel, onSel, st, reload) => <Card bodyClass="p-0"><InvRows rows={rows} loading={loading} onOpen={onOpen} empty={loc ? 'Không có HĐ đã ký nào khớp bộ lọc' : 'Chưa có HĐ đã ký'} sale xe sel={sel} onSel={onSel} pk="hd_ky"
       action={v => <div className="flex flex-wrap items-center gap-2">{v.ky_v ? <ZaloSendBtn v={v} kind="ky" /> : null}<div className="flex w-full flex-col gap-1.5 sm:w-[214px]"><TkBtn v={v} st={tk?.[v.id]} /><DocBtns v={v} st={st[v.id] || null} onChanged={reload} compact /></div></div>} /></Card>} />
     {ship && <ShipCreate ids={ship.ids} onClose={() => setShip(null)} onDone={() => { ship.clear(); setShip(null); onShipped?.(); }} />}</>;
 }
@@ -423,7 +430,7 @@ export function HdKeToan() {
 // ================= LƯU TRỮ HĐ ĐÃ KÝ (bản 41) =================
 /** Kế toán / BGĐ: toàn bộ HĐ đã ký — chứng từ, chuyển phát, bản scan (Drive) + bản cứng. Sale dùng tab Đã ký trong Hóa đơn của tôi */
 export function HdLuuTru() {
-  const a = useApp(); const [sale, setSale] = useState(''); const [hd, setHd] = useState(''); const [rev, setRev] = useState(0); const [open, setOpen] = useState<string | null>(null);
+  const a = useApp(); const lc = useLoc(); const [sale, setSale] = useState(''); const [hd, setHd] = useState(''); const [rev, setRev] = useState(0); const [open, setOpen] = useState<string | null>(null);
   const acc = a.isAdmin || a.has('ke_toan', 'bgd');
   const { data: saleOpts } = useLoad(() => acc ? db.rpc<any[]>('out_sale_opts').catch(() => []) : Promise.resolve([]), []);
   const { data: hdOpts } = useLoad(() => acc ? db.rpc<any[]>('out_hd_opts', { p_mode: 'acc' }).catch(() => []) : Promise.resolve([]), []);
@@ -432,8 +439,9 @@ export function HdLuuTru() {
     <Select className="w-72" placeholder="Tất cả số HĐ đầu vào · xe hàng" options={((hdOpts as any[]) || []).map(x => [x.hd, `HĐ ${x.hd}${x.xe ? ' · ' + x.xe : ''}${x.ngay ? ' · ' + fmtDate(x.ngay) : ''} · ${x.n} mã`] as [string, string])} value={hd} onChange={setHd} />
     <Select className="w-48" placeholder="Tất cả sale" options={(saleOpts || []).map((x: any) => [x.id, x.full_name] as [string, string])} value={sale} onChange={setSale} />
     <Button onClick={() => go('/hd/cp')}>📦 Chuyển phát HĐ</Button></div>}>
-    <p className="mb-2 text-xs text-ink-500">Hiện 500 HĐ đã ký mới nhất theo bộ lọc — chọn sale / số HĐ đầu vào để xem HĐ cũ hơn.</p>
-    <KyTab sale={sale} hd={hd} rev={rev} onOpen={setOpen} onShipped={() => setRev(x => x + 1)} limit={500} />
+    <p className="mb-2 text-xs text-ink-500">Hiện 500 HĐ đã ký mới nhất theo bộ lọc — lọc theo khách, tên hàng, ngày, sale… để xem HĐ cũ hơn.</p>
+    <LocHd lc={lc} />
+    <KyTab loc={lc.gui} sale={sale} hd={hd} rev={rev} onOpen={setOpen} onShipped={() => setRev(x => x + 1)} limit={500} />
     {open && <InvoiceDetail id={open} acc onClose={() => setOpen(null)} onChanged={() => setRev(x => x + 1)} />}
   </Layout>;
 }
