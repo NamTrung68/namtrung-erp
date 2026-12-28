@@ -659,3 +659,17 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
   - Lọc ở máy chủ (`out_invoices_page`, tham số `loc`) nên tìm được cả HĐ đã ký cũ ngoài 500 dòng đang hiện.
 - **Thứ tự cập nhật:** chạy migration `0084_v85.sql` trước, rồi mới đưa giao diện lên (giao diện mới chạy với máy chủ cũ thì bộ lọc không có tác dụng).
 - **Test:** `supabase/tests/99zy_v85.sql` (so từng tài khoản thấy đúng tập dòng như quy tắc cũ; bộ lọc), e2e tay `tests/e2e/v85.cjs` (dữ liệu giả tự nạp).
+
+## Bản 86 — Sổ hóa đơn: Nhập – Xuất – Tồn (28/12/2026)
+
+- Menu Kế toán – Hóa đơn: **Sổ hóa đơn** (`#/hd/ql`) thay cho "Duyệt giá & tồn HĐ". Kế toán / BGĐ thấy hết; trưởng phòng / trưởng nhóm thấy nhóm mình; sale thường không vào.
+- **📊 Nhập – Xuất – Tồn:** `tồn đầu + nhập − xuất = tồn cuối` theo tháng / từ đầu đến nay / khoảng ngày tự chọn; bảng từng mặt hàng (HĐ nhập, xe, HĐ xuất, còn lại). Bấm vào mặt hàng → đường đi: nhập, từng HĐ xuất, tồn sau mỗi lần.
+  - Nhập = dòng HĐ chính thức APT, theo ngày HĐ vào (thiếu ngày → tính vào tồn đầu kỳ). Xuất = HĐ **đã ký**, theo ngày HĐ, tính theo **giá nhập** để cộng trừ được; doanh số và thuế ghi riêng.
+  - Tồn cuối tách 2 phần: đã lên phiếu nhưng chưa ký, và chưa xuất (= tồn ở Bàn làm việc kế toán).
+  - 4 ô cảnh báo tính đến hôm nay, bấm vào ra đúng danh sách: tồn quá 30 ngày, HĐ đã ký thiếu số HĐ, hàng nhập thiếu ngày HĐ, bán dưới giá nhập (thêm ô xuất vượt số nhập nếu có).
+- **📥 HĐ nhập vào / 📤 HĐ xuất ra / 🚚 Theo xe hàng:** cùng nguồn số, bấm vào dòng để đi tiếp HĐ nhập ↔ mặt hàng ↔ HĐ xuất ↔ xe. Theo xe: dòng nháp chưa có HĐ nhập tách rõ thiếu HĐ / chờ hợp quy / APT xuất thẳng.
+- Bộ lọc chung như Bản 85, lọc thêm theo sale và tình trạng; **⬇ Excel** từng tab theo bộ lọc. Excel HĐ xuất ra: mỗi mặt hàng 1 dòng, cột gần giống sổ chi tiết bán hàng để dò với MISA.
+- **👤 Tồn theo sale** và **✅ Duyệt giá** giữ nguyên như cũ, thành 2 tab (`#/hd/ql?tab=duyet`).
+- **Chưa làm:** tab Đối chiếu MISA (nạp Excel sổ bán hàng MISA) — chờ file mẫu thật.
+- Migration `0085_v86.sql` chỉ thêm hàm đọc `so_hd`, `so_hd_di`, `so_hd_canh_bao`; chạy trước khi đưa giao diện lên.
+- **Test:** `supabase/tests/99zz_v86.sql`, `tests/sohd.test.ts`, e2e tay `tests/e2e/v86.cjs`.

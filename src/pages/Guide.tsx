@@ -201,7 +201,7 @@ Cả 2 file đều không có hàng của khách khác. Hóa đơn gộp nhiều
 - **Không phải hàng Nam Trung** (APT xuất gộp chung HĐ), nạp nhầm, trùng: bấm **Loại** ở dòng, tick nhiều dòng → **Loại N dòng đã chọn**, hoặc **Loại cả HĐ** ở khung vàng (chỉ loại dòng chưa ghép của HĐ). Bắt buộc ghi lý do. Dòng bị loại biến khỏi toàn bộ ERP (cả Excel, báo cáo tồn) và nạp lại HĐ không vào lại. Loại nhầm → mở **Đã loại khỏi hệ thống** → **↺ Khôi phục**.
 - Dòng sạch tự chuyển sang **"Sẵn sàng xuất"** của sale phụ trách.
 
-> Sau chu kỳ 2, hàng đã có HĐ đầu vào mà sale chưa xuất → hiện trong **Báo cáo tồn HĐ đầu vào** ở [Duyệt giá & tồn HĐ](#/hd/ql).` },
+> Sau chu kỳ 2, hàng đã có HĐ đầu vào mà sale chưa xuất → hiện trong [Sổ hóa đơn](#/hd/ql) (lọc **Còn tồn**, hoặc tab **Tồn theo sale**).` },
 
   { id: 'chu-ky-3', icon: '③', title: 'Chu kỳ 3 — Sale tạo yêu cầu xuất HĐ cho khách', who: ['Sale', 'Quản lý'], text: `
 Vào [Hóa đơn của tôi](#/hd) → tab **Sẵn sàng xuất**. Hàng gom theo **Khách → Đơn → Mã khai báo**.
@@ -267,7 +267,7 @@ Vào [Hóa đơn của tôi](#/hd) → tab **Sẵn sàng xuất**. Hàng gom the
 - Không còn dòng HĐ APT lệch / chưa ghép tồn quá 2 ngày.` },
 
   { id: 'quan-ly', icon: '✅', title: 'Quản lý: duyệt giá, theo dõi tồn, làm thay sale vắng', who: ['Quản lý', 'Admin'], text: `
-- [Duyệt giá & tồn HĐ](#/hd/ql): duyệt yêu cầu biên **> 4%**. Xem lý do sale ghi, so với giá thị trường / lịch sử khách. **1 người duyệt là đủ** (Kế toán, Quản lý hoặc Admin).
+- [Sổ hóa đơn → Duyệt giá](#/hd/ql?tab=duyet): duyệt yêu cầu biên **> 4%**. Xem lý do sale ghi, so với giá thị trường / lịch sử khách. **1 người duyệt là đủ** (Kế toán, Quản lý hoặc Admin).
 - **Tồn HĐ đầu vào chưa xuất** theo từng sale: hàng đã có HĐ APT mà sale chưa tạo yêu cầu → nhắc sale trong buổi họp ngày.
 - Trưởng nhóm / Trưởng phòng / Admin xem được yêu cầu của **sale dưới quyền** (ô chọn sale ở góc trên [Hóa đơn của tôi](#/hd)).
 - Sale **nghỉ hoặc vắng**: TN / TP thao tác thay bình thường (tạo yêu cầu, chốt nháp…). Mọi thao tác đều ghi nhật ký người làm.
@@ -315,7 +315,7 @@ Mỗi HĐ đã ký cần đủ **bản mềm** (scan, lưu Google Drive công ty
 | Hiện tượng | Nguyên nhân thường gặp | Cách xử lý |
 | Không thấy hàng ở "Sẵn sàng xuất" | Kế toán chưa nạp HĐ chính thức APT, hoặc dòng đang khóa | Xem tab "Biên cảnh báo / đang khóa"; hỏi kế toán xe đó đã nạp HĐ APT chưa |
 | Không tạo được yêu cầu, báo "dưới 2%" | Giá xuất thấp hơn giá APT + 2% | Sửa giá; giá khách thực sự thấp → báo quản lý |
-| Yêu cầu nằm mãi ở "Chờ duyệt giá" | Biên > 4%, chưa ai duyệt | Nhắn Quản lý / Kế toán duyệt ở [Duyệt giá & tồn HĐ](#/hd/ql) |
+| Yêu cầu nằm mãi ở "Chờ duyệt giá" | Biên > 4%, chưa ai duyệt | Nhắn Quản lý / Kế toán duyệt ở [Sổ hóa đơn → Duyệt giá](#/hd/ql?tab=duyet) |
 | "Khác khách — không gộp được 1 HĐ" | Tick đơn của 2 khách khác nhau | Chỉ gộp đơn cùng 1 khách |
 | Muốn hủy yêu cầu nhưng không có nút | Kế toán đã export MISA | Dùng **Yêu cầu sửa**, ghi rõ cần đổi gì |
 | PDF nháp không tự khớp | Tên file sai chuẩn, MST / số tiền khác yêu cầu | Đổi tên file theo chuẩn hoặc chọn yêu cầu bằng tay |
@@ -400,7 +400,7 @@ const SYS: GuideSec[] = [
 - [Báo cáo ngày](#/crm/daily): nhận xét báo cáo của nhóm (nhận xét xong báo cáo khóa), xác nhận bài FB đạt / không đạt.
 - [Báo cáo và KPI](#/crm/reports): KPI theo nhân viên, đối chiếu **tự khai với hệ thống ghi nhận** để phát hiện ghi chép thiếu.
 - Trưởng phòng KD: **duyệt giá báo giá** phá khung (từ trang Duyệt đơn → "Báo giá chờ duyệt giá").
-- Hóa đơn: duyệt giá biên > 4% và theo dõi tồn HĐ ở [Duyệt giá & tồn HĐ](#/hd/ql).
+- Hóa đơn: [Sổ hóa đơn](#/hd/ql) xem nhập – xuất – tồn theo mặt hàng, HĐ, xe hàng và duyệt giá biên > 4%.
 - [Chấm công](#/hr/attendance) → tab **Bảng chấm công nhân sự**: xác nhận lượt chấm ngoài mạng công ty.
 
 ### Nhịp quản lý gợi ý
