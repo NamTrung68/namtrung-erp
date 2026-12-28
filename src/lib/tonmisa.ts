@@ -86,7 +86,7 @@ function xep(m: DongTon, e: DongTon): Loai {
   return Math.abs(m.gt.dau + m.gt.nhap - e.gt.dau - e.gt.nhap) > 10 ? 'lech_tien' : 'khop';
 }
 export const cong = (ds: ({ gt: So4 } | null)[]): So4 => ds.reduce((x, d) => { if (d) for (const k of K4) x[k] += d.gt[k]; return x; }, so0());
-export const phieuKy = (e: KetQua['e']) => (e?.phieu || []).filter(p => p.st === 'da_ky').map(p => (p.so ? 'HĐ ' + p.so : p.code) + (p.ngay ? ` (${String(p.ngay).split('-').reverse().join('/')}, SL ${Number(p.sl)})` : '')).join('; ');
+export const phieuKy = (e: KetQua['e']) => (e?.phieu || []).filter(p => (p.tt ? p.tt === 'ky' : p.st === 'da_ky')).map(p => (p.so ? 'HĐ ' + p.so : p.code) + (p.ngay ? ` (${String(p.ngay).split('-').reverse().join('/')}, SL ${Number(p.sl)})` : '')).join('; ');
 
 export const xuatDoiChieu = (rows: KetQua[], ten: string) => writeXlsx(ten, [['Kết quả', 'Mã hàng MISA', 'Mã hàng ERP', 'Tên hàng', 'ĐVT', 'SL vào MISA', 'SL vào ERP', 'SL xuất MISA', 'SL xuất ERP (đã ký)', 'SL tồn MISA', 'SL tồn ERP', 'Chênh SL tồn (MISA − ERP)', 'Giá trị vào MISA', 'Giá trị vào ERP', 'Giá trị tồn MISA', 'Giá trị tồn ERP', 'Chênh giá trị tồn', 'HĐ đã ký trên ERP', 'HĐ nhập', 'Xe hàng'],
   ...rows.map(r => { const m = r.m, e = r.e; const v = (x: DongTon | null, f: 'sl' | 'gt') => x ? x[f].dau + x[f].nhap : ''; return [LOAI[r.loai][0], m?.ma || '', e?.ma || '', r.ten, r.dvt, v(m, 'sl'), v(e, 'sl'), m?.sl.xuat ?? '', e?.sl.xuat ?? '', m?.sl.cuoi ?? '', e?.sl.cuoi ?? '', (m?.sl.cuoi || 0) - (e?.sl.cuoi || 0), v(m, 'gt'), v(e, 'gt'), m?.gt.cuoi ?? '', e?.gt.cuoi ?? '', (m?.gt.cuoi || 0) - (e?.gt.cuoi || 0), phieuKy(e), e?.hd || '', e?.xe || '']; })],

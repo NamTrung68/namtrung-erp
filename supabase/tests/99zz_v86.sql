@@ -25,6 +25,10 @@ select pg_temp.as_user('a@nt.vn'); set role authenticated;
 create temp table s86 as select public.so_hd('{"tu":"2025-04-01","den":"2025-04-30","loc":{"hang":"86"}}') t4, public.so_hd('{"tu":"2025-03-01","den":"2025-03-31","loc":{"hang":"86"}}') t3, public.so_hd('{"loc":{"hang":"ban gap 86"}}') tat;
 select pg_temp.check((select t3->'tong' @> '{"dau":100000,"nhap":200000,"xuat":30000,"cuoi":270000,"dang":0,"con":270000,"n_nhap":2,"ban":30900,"thue_ra":2472,"thue_vao":16000,"n_hd_ra":1}' from s86), 'tháng 3: ' || (select t3->>'tong' from s86));
 select pg_temp.check((select t4->'tong' @> '{"dau":270000,"nhap":0,"xuat":20000,"cuoi":250000,"dang":10000,"con":240000,"ban":20800}' from s86), 'tháng 4: ' || (select t4->>'tong' from s86));
+-- Bản 88: xem kỳ cũ — phân biệt xuất đến cuối kỳ / sau kỳ
+select pg_temp.check((select t3->'tong' @> '{"sau":20000,"n_sau":1,"nay":240000,"n_nay":3}' and (r->>'sau')::numeric = 20 and (r->>'nay')::numeric = 40 and (select string_agg(e->>'tt', ',' order by e->>'code') from jsonb_array_elements(r->'phieu') e) = 'ky,sau,sau'
+  from s86, jsonb_array_elements(t3->'rows') r where r->>'ma_hang' = 'MD8601-1-8600-1'), 'tháng 3: phiếu sau kỳ, nay còn');
+select pg_temp.check((select string_agg(e->>'tt', ',' order by e->>'code') = 'ky,ky,dang' from s86, jsonb_array_elements(t4->'rows') r, jsonb_array_elements(r->'phieu') e where r->>'ma_hang' = 'MD8601-1-8600-1'), 'tháng 4: ký / chưa ký');
 select pg_temp.check((select t3->'tong'->'cuoi' = t4->'tong'->'dau' from s86), 'tồn cuối tháng trước = tồn đầu tháng sau');
 select pg_temp.check((select (tat->>'total')::int = 1 and tat->'rows'->0 @> '{"nhap":100,"xuat":50,"dang":10,"con":40,"xe":"XH86A","hd":"8600"}' and jsonb_array_length(tat->'rows'->0->'phieu') = 3 from s86), 'từ đầu đến nay, bỏ phiếu hủy');
 select pg_temp.check((public.so_hd('{"tt":"duoi_gia","loc":{"hang":"86"}}')->>'total')::int = 1 and (public.so_hd('{"tt":"thieu_ngay","loc":{"hang":"86"}}')->>'total')::int = 1 and (public.so_hd('{"tt":"qua30","loc":{"hang":"86"}}')->>'total')::int = 2, 'lọc tình trạng');

@@ -257,10 +257,11 @@ export function ErrorBox({ error }: { error: string | null }) {
 
 /** Chọn tháng nhanh (Bản 72): ‹ tháng › + nút "Tháng trước" / "Tháng này" — đỡ phải cuộn bánh xe chọn tháng trên điện thoại */
 export const shiftMonth = (m: string, k: number) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + k, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
-export function MonthPicker({ value, onChange, className, quick = true }: { value: string; onChange: (m: string) => void; className?: string; quick?: boolean }) {
+/** on = false: tháng đang không áp dụng (màn hình đang xem theo kiểu khác) → không nút nào sáng */
+export function MonthPicker({ value, onChange, className, quick = true, on = true }: { value: string; onChange: (m: string) => void; className?: string; quick?: boolean; on?: boolean }) {
   const now = new Date(); const cur = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`; const prev = shiftMonth(cur, -1);
   const chip = (m: string, label: string) => <button type="button" onClick={() => onChange(m)}
-    className={cx('h-9 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition', m === value ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-200 bg-white text-ink-700 hover:border-brand-400')}>{label}</button>;
+    className={cx('h-9 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition', on && m === value ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-200 bg-white text-ink-700 hover:border-brand-400')}>{label}</button>;
   return <div className={cx('flex flex-wrap items-center gap-1.5', className)}>
     <div className="flex items-center gap-1">
       <Button size="sm" title="Tháng trước" onClick={() => onChange(shiftMonth(value, -1))}>‹</Button>

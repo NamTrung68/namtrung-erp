@@ -37,25 +37,33 @@ const Dau = ({ children }: { children: React.ReactNode }) => <thead className="b
 const Hop = ({ children }: { children: React.ReactNode }) => <section className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-soft">{children}</section>;
 const HdSt = ({ s }: { s: string }) => <Badge color={OST[s]?.[1] || 'gray'}>{OST[s]?.[0] || s}</Badge>;
 
+/** Bản 88: nhớ kết quả vừa xem (trong bộ nhớ trang) → đổi tab / đổi tháng qua lại hiện ngay, dưới 60 giây không gọi lại máy chủ */
+const nhoSo = new Map<string, { at: number; data: any }>();
+function useNho(khoa: string, tai: () => Promise<any>, bo = false) {
+  const co = nhoSo.get(khoa); const q = useLoad(async () => { if (bo) return null; const c = nhoSo.get(khoa); if (c && Date.now() - c.at < 60000) return { khoa, d: c.data }; const d = await tai(); nhoSo.set(khoa, { at: Date.now(), data: d }); if (nhoSo.size > 60) nhoSo.delete(nhoSo.keys().next().value!); return { khoa, d }; }, [khoa, bo]);
+  const dung = q.data?.khoa === khoa; return { data: dung ? q.data!.d : co?.data ?? q.data?.d ?? null, loading: q.loading && !co, error: q.error };
+}
 /** Tải 1 trang của sổ */
 function useSo(p: any, pg: { from: number; size: number }, rev: number) {
-  return useLoad(() => db.rpc<any>('so_hd', { p: { ...p, offset: pg.from, limit: pg.size } }), [JSON.stringify(p), pg.from, pg.size, rev]);
+  const uid = useApp().me.id; const g = { ...p, offset: pg.from, limit: pg.size }; return useNho(['so', uid, rev, JSON.stringify(g)].join('|'), () => db.rpc<any>('so_hd', { p: g }));
 }
+/** Phiếu tính đến cuối kỳ: ky = đã ký · dang = chưa ký · sau = lập sau kỳ */
+const ttPh = (x: any): string => x.tt || (x.st === 'da_ky' ? 'ky' : 'dang');
 
 export default function SoHd() {
   const a = useApp(); const { query } = useRoute(); const { busy, run } = useAction();
   const acc = a.isAdmin || a.has('ke_toan', 'bgd'); const duocXem = a.isLead || acc || laNguoiDuyetGia(a);
   const [tab, setTabS] = useState<Tab>(() => (query.tab as Tab) || (sessionStorage.getItem('nt_so_tab') as Tab) || 'hang');
-  const [tt, setTt] = useState<Record<string, string>>({}); const [sale, setSale] = useState(''); const [open, setOpen] = useState<string | null>(null); const [rev, setRev] = useState(0);
+  const [tt, setTt] = useState<Record<string, string>>({}); const [sale, setSale] = useState(''); const [open, setOpen] = useState<string | null>(null); const [rev, setRevS] = useState(0); const setRev = (_?: any) => { nhoSo.clear(); setRevS(x => x + 1); };
   const [ky, setKy] = useState<Ky>(() => ({ kieu: 'thang', thang: homNay().slice(0, 7), tu: homNay().slice(0, 8) + '01', den: homNay() }));
   const setTab = (t: Tab) => { setTabS(t); sessionStorage.setItem('nt_so_tab', t); };
   useEffect(() => { if (query.tab) setTabS(query.tab as Tab); }, [query.tab]);
   const lc = useLoc();
   const { data: saleOpts } = useLoad(() => duocXem ? db.rpc<any[]>('out_sale_opts').catch(() => []) : Promise.resolve([]), []);
-  const { data: cb } = useLoad(() => duocXem ? db.rpc<any>('so_hd_canh_bao', { p_sale: sale || null }).catch(() => null) : Promise.resolve(null), [sale, rev]);
-  const { data: dem } = useLoad(() => duocXem ? db.rpc<any>('out_invoices_page', { p: { limit: 0 } }).catch(() => null) : Promise.resolve(null), [rev]);
+  const { data: cb } = useNho(['cb', a.me.id, rev, sale].join('|'), () => db.rpc<any>('so_hd_canh_bao', { p_sale: sale || null }), !duocXem || tab !== 'hang');
+  const { data: dem } = useLoad(() => duocXem ? db.from<any[]>('out_invoices').select('id').eq('status', 'cho_duyet_gia').limit(1000).then(r => r.length).catch(() => 0) as Promise<number> : Promise.resolve(0), [rev]);
   if (!duocXem) return <Layout title="Sổ hóa đơn"><Card>Dành cho Ban giám đốc, Kế toán, Trưởng phòng / Trưởng nhóm.</Card></Layout>;
-  const choDuyet = Number(dem?.counts?.cho_duyet_gia || 0);
+  const choDuyet = Number(dem || 0);
   const so = ['hang', 'vao', 'ra', 'xe'].includes(tab); const { tu, den } = kyOf(ky); const saiKy = !!tu && !!den && tu > den;
   const p = { xem: tab, tu, den, sale, tt: tt[tab] || '', loc: lc.gui };
   /** Bấm ô cảnh báo → mở đúng danh sách, tính từ đầu đến nay cho khớp số */
@@ -76,7 +84,7 @@ export default function SoHd() {
     <Tabs value={tab} onChange={v => setTab(v as Tab)} tabs={[['hang', '📊 Nhập – Xuất – Tồn'], ['vao', '📥 HĐ nhập vào'], ['ra', '📤 HĐ xuất ra'], ['xe', '🚚 Theo xe hàng'], ...(acc ? [['misa', '⚖️ Đối chiếu MISA'] as [string, string]] : []), ['sale', '👤 Tồn theo sale'],
       ['duyet', <>✅ Duyệt giá {choDuyet > 0 && <Badge color="red">{choDuyet}</Badge>}</>]]} />
     {so && <div className="mt-3 flex flex-wrap items-center gap-2">
-      <MonthPicker value={ky.thang} onChange={m => setKy(x => ({ ...x, kieu: 'thang', thang: m }))} className={cx(ky.kieu !== 'thang' && 'opacity-50')} />
+      <MonthPicker value={ky.thang} on={ky.kieu === 'thang'} onChange={m => setKy(x => ({ ...x, kieu: 'thang', thang: m }))} />
       {([['all', 'Từ đầu đến nay'], ['khoang', 'Chọn ngày']] as const).map(([k, l]) => <button key={k} onClick={() => setKy(x => ({ ...x, kieu: x.kieu === k ? 'thang' : k }))}
         className={cx('h-9 whitespace-nowrap rounded-full border px-3 text-xs font-semibold', ky.kieu === k ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-200 bg-white text-ink-700 hover:border-brand-400')}>{l}</button>)}
       {ky.kieu === 'khoang' && <><Input type="date" className="w-40" value={ky.tu} onChange={e => setKy(x => ({ ...x, tu: e.target.value }))} /><span className="text-ink-400">→</span><Input type="date" className="w-40" value={ky.den} onChange={e => setKy(x => ({ ...x, den: e.target.value }))} /></>}
@@ -115,6 +123,7 @@ const Tong = ({ o }: { o: [string, React.ReactNode, React.ReactNode?][] }) => <d
 
 /** Mặt hàng: nhập – xuất – tồn. tong = hiện 4 ô tổng (màn chính); không thì là bảng con của 1 HĐ / 1 xe */
 function Hang({ p, rev, onOpen, tong }: SoP & { tong?: boolean }) {
+  const cu = !!p.den && p.den < homNay(); const denN = fmtDate(p.den || homNay()); // cu = đang xem kỳ đã qua: số là tại ngày cuối kỳ, không phải hôm nay
   const pg = usePager(tong ? 'so_hang' : 'so_hang_con', [JSON.stringify(p)]); const q = useSo({ ...p, xem: 'hang' }, pg, rev); const [mo, bam] = useMo(); const t = q.data?.tong;
   const o = (nhan: string, v: any, sub: React.ReactNode, cls = '') => <div className={cx('min-w-0 rounded-2xl border bg-white px-4 py-3 shadow-soft', cls || 'border-ink-200')}><div className="text-xs text-ink-500">{nhan}</div>
     <div className="text-2xl font-bold tabular-nums">{t ? gon(v) : '…'}</div><div className="text-xs tabular-nums text-ink-500">{t ? money(Number(v)) + ' đ' : ''}</div><div className="mt-1 text-xs text-ink-500">{t && sub}</div></div>;
@@ -124,20 +133,21 @@ function Hang({ p, rev, onOpen, tong }: SoP & { tong?: boolean }) {
       {o('Tồn đầu kỳ', t?.dau, p.tu ? `hàng nhập trước ${fmtDate(p.tu)}, chưa ký HĐ xuất` : 'tính từ đầu nên bằng 0')}{React.cloneElement(dau, {}, '+')}
       {o('Nhập trong kỳ', t?.nhap, <>{num(t?.n_nhap, 0)} dòng hàng · thuế vào {gon(t?.thue_vao)}</>, 'border-emerald-300 text-emerald-800')}{React.cloneElement(dau, {}, '−')}
       {o('Xuất trong kỳ (giá nhập)', t?.xuat, <>{num(t?.n_hd_ra, 0)} HĐ đã ký · doanh số <b>{gon(t?.ban)}</b> · thuế ra {gon(t?.thue_ra)}</>, 'border-brand-500 text-brand-700')}{React.cloneElement(dau, {}, '=')}
-      {o('Tồn cuối kỳ', t?.cuoi, <>{gon(t?.dang)} đã lên phiếu, chưa ký · <b className="text-ink-900">{gon(t?.con)} chưa xuất</b> ({num(t?.n_con, 0)} dòng)</>, 'border-ink-900')}</div>}
+      {o(cu ? `Tồn cuối kỳ — tại ngày ${denN}` : 'Tồn cuối kỳ — đến hôm nay', t?.cuoi, <>{gon(t?.dang)} đã lên phiếu, chưa ký · <b className="text-ink-900">{gon(t?.con)} chưa xuất</b> ({num(t?.n_con, 0)} dòng)</>, 'border-ink-900')}</div>}
+    {tong && cu && t?.sau !== undefined && <div className="mb-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900">📅 Đang xem số <b>tại ngày {denN}</b>. Trong {gon(t.cuoi)} tồn lúc đó, <b>{gon(t.sau)}</b> ({num(t.n_sau, 0)} dòng) đã ký HĐ sau ngày này; đến hôm nay các hàng này chỉ còn <b>{gon(t.nay)}</b> chưa lên phiếu ({num(t.n_nay, 0)} dòng).</div>}
     <Hop><Khung q={q} pg={pg} empty="Không có mặt hàng nào trong kỳ / khớp bộ lọc"><Bang min={1040}><Dau>
-      <tr><H /><H /><th colSpan={3} className="border-l-2 border-ink-200 px-3 pt-2 text-center font-semibold">📥 NHẬP VÀO</th><th colSpan={3} className="border-l-2 border-ink-200 px-3 pt-2 text-center font-semibold">📤 XUẤT RA (đến cuối kỳ)</th><th colSpan={2} className="border-l-2 border-ink-200 px-3 pt-2 text-center font-semibold">📦 CÒN LẠI</th></tr>
+      <tr><H /><H /><th colSpan={3} className="border-l-2 border-ink-200 px-3 pt-2 text-center font-semibold">📥 NHẬP VÀO</th><th colSpan={3} className="border-l-2 border-ink-200 px-3 pt-2 text-center font-semibold">📤 XUẤT RA (đến {denN.slice(0, 5)})</th><th colSpan={2} className="border-l-2 border-ink-200 px-3 pt-2 text-center font-semibold">📦 CÒN LẠI {cu ? `(${denN.slice(0, 5)})` : ''}</th></tr>
       <tr className="border-t border-ink-100"><H>Mặt hàng · mã hàng</H><H>Đơn · khách · sale</H><H l>HĐ nhập · xe</H><H r>SL</H><H r>Đơn giá</H><H l>HĐ xuất</H><H r>SL</H><H r>Đơn giá</H><H l r>SL chưa xuất</H><H r>Tiền (giá nhập)</H></tr></Dau>
-      <tbody className="divide-y divide-ink-100">{(q.data?.rows || []).map((r: any) => { const ph: any[] = r.phieu || []; const kyN = ph.filter(x => x.st === 'da_ky').length; const daXuat = ph.reduce((x, y) => x + Number(y.sl), 0); const gia = Array.from(new Set(ph.map(x => Number(x.dg))));
+      <tbody className="divide-y divide-ink-100">{(q.data?.rows || []).map((r: any) => { const moi: any[] = r.phieu || []; const ph = moi.filter(x => ttPh(x) !== 'sau'); const sau = moi.filter(x => ttPh(x) === 'sau'); const dky = ph.filter(x => ttPh(x) === 'ky'); const kyN = dky.length; const daXuat = ph.reduce((x, y) => x + Number(y.sl), 0); const gia = Array.from(new Set(ph.map(x => Number(x.dg))));
         const tuoi = r.tuoi ?? null; const con = Number(r.con);
         return <React.Fragment key={r.id}><tr className="cursor-pointer hover:bg-ink-50" onClick={() => bam(r.id)}>
           <Td className="min-w-[220px]"><div className="flex gap-1.5"><span className="text-ink-400">{mo[r.id] ? '▾' : '▸'}</span><div><div className="line-clamp-2 font-semibold text-ink-900" title={r.ten}>{r.ten}</div><div className="font-mono text-[11px] text-ink-500">{r.ma_hang}{r.part > 1 ? ` (phần ${r.part})` : ''}</div></div></div></Td>
           <Td className="max-w-[200px] text-xs"><b>{r.md || <span className="text-amber-700">Chưa có mã đơn</span>}</b><div className="line-clamp-2 text-ink-500">{[r.khach || r.username, r.sale || 'chưa có sale'].filter(Boolean).join(' · ')}</div></Td>
           <Td className="whitespace-nowrap border-l-2 border-ink-100">HĐ {r.hd || '?'}<div className="text-xs text-ink-500">{r.ngay_vao ? fmtDate(r.ngay_vao) : <span className="text-amber-700">thiếu ngày</span>}{r.xe ? ' · 🚚 ' + r.xe : ''}</div></Td>
           <Td className="whitespace-nowrap text-right tabular-nums">{sl(r.sl_nhap)} <span className="text-[11px] text-ink-400">{r.dvt}</span></Td><Td className="text-right tabular-nums">{money(Number(r.dg_nhap))}</Td>
-          <Td className="border-l-2 border-ink-100"><div className="flex flex-wrap gap-1">{!ph.length && <Badge>Chưa xuất</Badge>}{kyN > 0 && <Badge color="green">{kyN === 1 && ph.find(x => x.st === 'da_ky')?.so ? 'HĐ ' + ph.find(x => x.st === 'da_ky').so : kyN + ' HĐ đã ký'}</Badge>}{ph.length > kyN && <Badge color="amber">{ph.length - kyN} chưa ký</Badge>}{r.duoi_gia && <Badge color="red">Dưới giá nhập</Badge>}</div></Td>
+          <Td className="border-l-2 border-ink-100"><div className="flex flex-wrap gap-1">{!moi.length && <Badge>Chưa xuất</Badge>}{kyN > 0 && <Badge color="green">{kyN === 1 && dky[0].so ? 'HĐ ' + dky[0].so : kyN + ' HĐ đã ký'}</Badge>}{sau.length > 0 && <div><Badge color="sky">Xuất sau kỳ</Badge><div className="mt-0.5 whitespace-nowrap text-[11px] text-sky-700">{sau.length === 1 ? `${sau[0].so ? 'HĐ ' + sau[0].so : sau[0].code}${sau[0].ngay ? ' · ' + fmtDate(sau[0].ngay).slice(0, 5) : ''}` : `${sau.length} phiếu`}</div></div>}{ph.length > kyN && <Badge color="amber">{ph.length - kyN} chưa ký</Badge>}{r.duoi_gia && <Badge color="red">Dưới giá nhập</Badge>}</div></Td>
           <Td className="text-right tabular-nums">{sl(daXuat)}</Td><Td className="text-right tabular-nums">{gia.length === 1 ? money(gia[0]) : gia.length ? <span className="text-xs">{gia.length} giá</span> : '—'}</Td>
-          <Td className="whitespace-nowrap border-l-2 border-ink-100 text-right tabular-nums"><b className={cx(con < -0.0001 && 'text-red-600')}>{sl(con)}</b>{con > 0.0001 && tuoi > 30 && <div><Badge color="red">{tuoi} ngày</Badge></div>}</Td><Td className="text-right tabular-nums">{money(Number(r.t_con))}</Td></tr>
+          <Td className="whitespace-nowrap border-l-2 border-ink-100 text-right tabular-nums"><b className={cx(con < -0.0001 && 'text-red-600')}>{sl(con)}</b>{con > 0.0001 && tuoi > 30 && <div><Badge color="red">{tuoi} ngày</Badge></div>}{cu && r.nay !== undefined && Math.abs(Number(r.nay) - con) > 0.0001 && <div className="text-[11px] font-medium text-sky-700">nay còn {sl(r.nay)}</div>}</Td><Td className="text-right tabular-nums">{money(Number(r.t_con))}</Td></tr>
           {mo[r.id] && <tr className="bg-ink-50/60"><td colSpan={10} className="px-4 py-3"><DuongDi id={r.id} rev={rev} onOpen={onOpen} /></td></tr>}</React.Fragment>; })}</tbody></Bang></Khung></Hop></>;
 }
 
