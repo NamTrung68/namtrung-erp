@@ -11,9 +11,11 @@ import { useApp, useRoute } from '../../state';
 import { InvoiceDetail, OST, TonReport, TraCuu } from '../out/Out';
 import { DuyetGia, laNguoiDuyetGia } from './Hd';
 import { LocHd, useLoc, type Loc } from './LocHd';
+import { DoiChieuMisa } from './DoiChieuMisa';
+import { xuatMauMisa } from '../../lib/tonmisa';
 import { xuatHang, xuatRa, xuatVao, xuatXe } from '../../lib/sohd';
 
-type Tab = 'hang' | 'vao' | 'ra' | 'xe' | 'sale' | 'duyet';
+type Tab = 'hang' | 'vao' | 'ra' | 'xe' | 'misa' | 'sale' | 'duyet';
 type Ky = { kieu: 'thang' | 'all' | 'khoang'; thang: string; tu: string; den: string };
 const homNay = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
 const cuoiThang = (m: string) => { const [y, mo] = m.split('-').map(Number); return `${m}-${String(new Date(y, mo, 0).getDate()).padStart(2, '0')}`; };
@@ -63,10 +65,15 @@ export default function SoHd() {
     if (!r.rows.length) throw new Error('Không có dòng nào để xuất');
     await ({ hang: xuatHang, vao: xuatVao, ra: xuatRa, xe: xuatXe } as any)[tab](r, ten, a.personName);
   }, 'Đã xuất Excel');
+  /** Tồn kho ERP theo đúng mẫu báo cáo Tổng hợp tồn kho của MISA */
+  const excelMau = () => run(async () => {
+    const r = await db.rpc<any>('so_hd', { p: { ...p, offset: 0, limit: 20000 } }); if (!r.rows.length) throw new Error('Không có dòng nào để xuất');
+    await xuatMauMisa(r.rows, tu || den ? `Từ ngày ${tu ? fmtDate(tu) : '...'} đến ngày ${fmtDate(den || homNay())}` : `Từ đầu đến ngày ${fmtDate(homNay())}`, `Tong_hop_ton_kho_ERP_${tu || 'tu_dau'}_den_${den || homNay()}`);
+  }, 'Đã xuất Excel mẫu MISA');
   const cbx = (t: Tab, k: string, nhan: string, n: any, sub: string, tone: string) => <button key={k} onClick={() => xemCb(t, k)} className="rounded-2xl border border-ink-200 bg-white px-4 py-3 text-left shadow-soft transition hover:border-brand-200">
     <Badge color={Number(n) ? tone : 'green'}>{nhan}</Badge><div className="mt-1 font-bold tabular-nums text-ink-900">{n ?? '…'} <span className="font-medium">{sub}</span></div></button>;
   return <Layout title="Sổ hóa đơn: Nhập – Xuất – Tồn">
-    <Tabs value={tab} onChange={v => setTab(v as Tab)} tabs={[['hang', '📊 Nhập – Xuất – Tồn'], ['vao', '📥 HĐ nhập vào'], ['ra', '📤 HĐ xuất ra'], ['xe', '🚚 Theo xe hàng'], ['sale', '👤 Tồn theo sale'],
+    <Tabs value={tab} onChange={v => setTab(v as Tab)} tabs={[['hang', '📊 Nhập – Xuất – Tồn'], ['vao', '📥 HĐ nhập vào'], ['ra', '📤 HĐ xuất ra'], ['xe', '🚚 Theo xe hàng'], ...(acc ? [['misa', '⚖️ Đối chiếu MISA'] as [string, string]] : []), ['sale', '👤 Tồn theo sale'],
       ['duyet', <>✅ Duyệt giá {choDuyet > 0 && <Badge color="red">{choDuyet}</Badge>}</>]]} />
     {so && <div className="mt-3 flex flex-wrap items-center gap-2">
       <MonthPicker value={ky.thang} onChange={m => setKy(x => ({ ...x, kieu: 'thang', thang: m }))} className={cx(ky.kieu !== 'thang' && 'opacity-50')} />
@@ -82,11 +89,13 @@ export default function SoHd() {
       {so && <LocHd lc={lc} an={['tu', 'den', 'tien_tu', 'tien_den']} ph="🔎 Tìm mọi thông tin: tên hàng, mã hàng, khách, MST, mã đơn, số HĐ, xe…" note="Gõ không dấu cũng được, nhiều từ thì phải có đủ. Số tổng tính trên các dòng khớp bộ lọc." extra={<>
         {(saleOpts || []).length > 1 && <Select className="w-40" placeholder="Tất cả sale" options={[...(saleOpts || []).map((x: any) => [x.id, x.full_name] as [string, string]), ...(acc ? [['—', 'Chưa có sale'] as [string, string]] : [])]} value={sale} onChange={setSale} />}
         <Select className="w-52" placeholder={TT_ALL[tab]} options={TT[tab]} value={tt[tab] || ''} onChange={v => setTt(x => ({ ...x, [tab]: v }))} />
-        <Button variant="primary" loading={busy} disabled={saiKy} onClick={excel}>⬇ Excel</Button></>} />}
+        <Button variant="primary" loading={busy} disabled={saiKy} onClick={excel}>⬇ Excel</Button>
+        {tab === 'hang' && <Button loading={busy} disabled={saiKy} title="Đúng bố cục báo cáo Tổng hợp tồn kho của MISA (12 cột)" onClick={excelMau}>⬇ Mẫu tồn kho MISA</Button>}</>} />}
       {tab === 'hang' && !saiKy && <Hang key="hang" p={p} rev={rev} onOpen={setOpen} tong />}
       {tab === 'vao' && !saiKy && <Vao p={p} rev={rev} onOpen={setOpen} />}
       {tab === 'ra' && !saiKy && <Ra p={p} rev={rev} onOpen={setOpen} />}
       {tab === 'xe' && !saiKy && <Xe p={p} rev={rev} onOpen={setOpen} />}
+      {tab === 'misa' && (acc ? <DoiChieuMisa rev={rev} onOpen={setOpen} /> : <Card>Dành cho Ban giám đốc, Kế toán (cần xem đủ hàng của mọi sale mới so được với MISA).</Card>)}
       {tab === 'sale' && <TonReport />}
       {tab === 'duyet' && <DuyetGia rev={rev} onOpen={setOpen} onChanged={() => setRev(x => x + 1)} />}
     </div>
