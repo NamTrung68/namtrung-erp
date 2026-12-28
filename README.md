@@ -684,3 +684,13 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - Tab Nhập – Xuất – Tồn thêm **⬇ Mẫu tồn kho MISA**: tồn kho ERP đúng 12 cột của báo cáo MISA.
 - Không có migration.
 - **Test:** `tests/tonmisa.test.ts`, e2e tay `tests/e2e/v87.cjs`.
+
+## Bản 88 — Sổ hóa đơn: xem kỳ cũ rõ ràng hơn, bớt gọi máy chủ (28/12/2026)
+
+- **Dễ hiểu nhầm:** xem tháng 11 thì số tồn là **tại 30/11**, hàng ký HĐ ngày 02/12 hiện "Chưa xuất" dù nay đã xuất. Số đúng nhưng trông như sai.
+  - Dòng đó nay hiện **Xuất sau kỳ** + số HĐ, ngày; cột còn lại thêm "nay còn …". Ô tồn cuối ghi rõ "tại ngày …" / "đến hôm nay"; có khung giải thích bao nhiêu trong số tồn lúc đó đã xuất về sau.
+  - Phiếu lập trong kỳ nhưng ký sau kỳ được tính là chưa ký tại cuối kỳ (trước đây nhãn ghi "đã ký").
+  - Bấm "Từ đầu đến nay" thì nút tháng không còn sáng cùng.
+- **Bớt gọi máy chủ:** nhớ kết quả vừa xem 60 giây (đổi tab / đổi tháng qua lại hiện ngay); ô cảnh báo chỉ tính ở tab Nhập – Xuất – Tồn; số chờ duyệt giá đếm bằng câu nhẹ.
+- Migration `0087_v88.sql`: `so_hd` trả thêm `phieu[].tt`, `sau`, `nay`. Số tồn đầu / nhập / xuất / tồn cuối không đổi. Đưa giao diện lên trước rồi chạy migration.
+- **Test:** thêm vào `99zz_v86.sql`, `tests/e2e/v86.cjs`.

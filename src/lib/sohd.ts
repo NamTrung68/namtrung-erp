@@ -17,7 +17,7 @@ export const COT_HANG: Cot[] = [['Mã hàng', r => r.ma_hang + (r.part > 1 ? ` (
   ['Số HĐ nhập', r => r.hd], ['Ký hiệu', r => r.ky_hieu], ['Ngày HĐ nhập', r => r.ngay_vao], ['Nhà cung cấp', r => r.ncc], ['Xe hàng', r => r.xe], ['Thuế suất', r => n(r.vat), 'pct'], ['Đơn giá nhập', r => n(r.dg_nhap), 'int'],
   ['SL tồn đầu', r => n(r.dau)], ['Tiền tồn đầu', r => n(r.t_dau), 'sum'], ['SL nhập', r => n(r.nhap)], ['Tiền nhập', r => n(r.t_nhap), 'sum'], ['SL xuất', r => n(r.xuat)], ['Tiền xuất (giá nhập)', r => n(r.t_xuat), 'sum'],
   ['SL tồn cuối', r => n(r.cuoi)], ['Tiền tồn cuối', r => n(r.t_cuoi), 'sum'], ['SL đã lên phiếu, chưa ký', r => n(r.dang)], ['SL chưa xuất', r => n(r.con)], ['Tiền chưa xuất', r => n(r.t_con), 'sum'],
-  ['Doanh số trong kỳ', r => n(r.tien_ban), 'sum'], ['Thuế ra trong kỳ', r => n(r.thue_ban), 'sum'], ['HĐ xuất', r => (r.phieu || []).map((x: any) => `${x.so ? 'HĐ ' + x.so : x.code} (${PST[x.st] || x.st}, SL ${Number(x.sl)})`).join('; ')]];
+  ['Doanh số trong kỳ', r => n(r.tien_ban), 'sum'], ['Thuế ra trong kỳ', r => n(r.thue_ban), 'sum'], ['HĐ xuất', r => (r.phieu || []).map((x: any) => `${x.so ? 'HĐ ' + x.so : x.code} (${x.tt === 'sau' ? 'sau kỳ, ' : ''}${PST[x.st] || x.st}, SL ${Number(x.sl)})`).join('; ')]];
 export const xuatHang = (r: any, ky: string) => ghi('So_nhap_xuat_ton_' + ky, 'Nhap Xuat Ton', COT_HANG, r.rows);
 
 export const xuatVao = (r: any, ky: string) => ghi('HD_nhap_vao_' + ky, 'HD nhap', [['Số HĐ', x => x.hd], ['Ký hiệu', x => x.ky_hieu], ['Ngày HĐ', x => x.ngay], ['Nhà cung cấp', x => x.ncc], ['Xe hàng', x => x.xe], ['Số dòng', x => n(x.n), 'sum'],
