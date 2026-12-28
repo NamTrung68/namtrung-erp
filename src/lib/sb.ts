@@ -212,12 +212,12 @@ export const storage = {
   },
 };
 
-/** Lấy toàn bộ dòng theo từng lô 1000 (máy chủ giới hạn 1000 dòng / lần) */
-export async function fetchAll<T = any>(make: () => Query<any>, max = 100000, chunk = 1000): Promise<T[]> {
+/** Lấy toàn bộ dòng theo từng lô 1000 (máy chủ giới hạn 1000 dòng / lần). par > 1: tải song song từng cụm lô — câu truy vấn phải có thứ tự duy nhất (thêm order id) */
+export async function fetchAll<T = any>(make: () => Query<any>, max = 100000, chunk = 1000, par = 1): Promise<T[]> {
   const out: T[] = [];
-  for (let from = 0; from < max; from += chunk) {
-    const part: T[] = (await make().range(from, from + chunk - 1)) || [];
-    out.push(...part); if (part.length < chunk) break;
+  for (let from = 0; from < max; from += chunk * par) {
+    const parts: T[][] = await Promise.all(Array.from({ length: par }, async (_, i) => (await make().range(from + i * chunk, from + (i + 1) * chunk - 1)) || []));
+    parts.forEach(p => out.push(...p)); if (parts[par - 1].length < chunk) break;
   }
   return out;
 }

@@ -1,7 +1,7 @@
 // Sale: dòng HĐ APT của mình cần xử lý · Người được cấp quyền: duyệt mở chặn
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Layout } from '../../components/Layout';
-import { Badge, Button, Card, cx, Empty, Input, Loading, Select, StatusChips, Table, Tabs, Td, ask, toast, useAction, useLoad } from '../../components/ui';
+import { Badge, Button, Card, cx, Empty, ErrorBox, Input, Loading, Select, StatusChips, Table, Tabs, Td, ask, toast, useAction, useLoad } from '../../components/ui';
 import { Pager, usePager } from '../../components/Pager';
 import { db, fetchAll } from '../../lib/sb';
 import { useApp } from '../../state';
@@ -31,6 +31,11 @@ function LineCard({ l, children, onOpen }: { l: any; children?: React.ReactNode;
   </div>;
 }
 
+/** Bản 84: giữ dữ liệu lần xem trước (theo tài khoản, chỉ trong bộ nhớ trang) → mở lại là hiện ngay, đồng thời tải bản mới ở nền */
+let nho: { uid: string; rows: any[] } | null = null;
+const NONE: any[] = [];
+const loadMine = () => fetchAll<any>(() => db.from('acc_lines').select(SEL).eq('is_test', false).order('updated_at', { asc: false }).order('id'), 20000, 1000, 2);
+
 type MTab = 'todo' | 'all' | 'price' | 'free';
 export function AccMine() {
   const a = useApp(); const cfg = useAccCfg(); const [tab, setTab] = useState<MTab>(() => { const t = sessionStorage.getItem('nt_accmine') as MTab; return ['todo', 'all', 'price', 'free'].includes(t) ? t : 'todo'; });
@@ -39,15 +44,17 @@ export function AccMine() {
   // Bản 52: lọc theo XE đang đối soát (tab Đề xuất giá gửi APT) — nhớ trong phiên
   const [xe0, setXeS] = useState(() => sessionStorage.getItem('nt_accmine_xe') || '');
   const setXe = (v: string) => { setXeS(v); sessionStorage.setItem('nt_accmine_xe', v); };
-  const { data, loading, reload } = useLoad(() => fetchAll<any>(() => db.from('acc_lines').select(SEL).eq('is_test', false).order('updated_at', { asc: false }), 20000), []);
-  const all = data || [];
-  const mine = all.filter(l => l.sale_id && (l.sale_id === a.me.id || a.seesTeam));
-  const free = all.filter(l => !l.sale_id && ['A', 'B'].includes(l.luong) && ['blocked', 'replied'].includes(l.status));
-  const todo = mine.filter(l => ['blocked', 'replied', 'pending_approval'].includes(l.status));
+  const { data, loading: dangTai, error, reload } = useLoad(loadMine, []);
+  useEffect(() => { if (data) nho = { uid: a.me.id, rows: data }; }, [data]);
+  const all = data || (nho?.uid === a.me.id ? nho.rows : NONE);
+  const loading = dangTai && !data && all === NONE; // đã có dữ liệu thì không xóa danh sách khi tải lại
+  const mine = useMemo(() => all.filter(l => l.sale_id && (l.sale_id === a.me.id || a.seesTeam)), [all, a.me.id, a.seesTeam]);
+  const free = useMemo(() => all.filter(l => !l.sale_id && ['A', 'B'].includes(l.luong) && ['blocked', 'replied'].includes(l.status)), [all]);
+  const todo = useMemo(() => mine.filter(l => ['blocked', 'replied', 'pending_approval'].includes(l.status)), [mine]);
   // Bản 23: biên ngoài khung chỉ cảnh báo (không chặn) — vẫn liệt kê để sale copy giá đề xuất gửi APT
-  const xeOpts: [string, string][] = [...new Map<string, any>(mine.filter(l => l.apt_stt && l.truck_id).map(l => [l.truck_id, l.acc_trucks] as [string, any])).entries()]
+  const xeOpts = useMemo<[string, string][]>(() => [...new Map<string, any>(mine.filter(l => l.apt_stt && l.truck_id).map(l => [l.truck_id, l.acc_trucks] as [string, any])).entries()]
     .sort((x, y) => String(y[1]?.truck_date || '').localeCompare(String(x[1]?.truck_date || '')) || String(x[1]?.name || '').localeCompare(String(y[1]?.name || '')))
-    .map(([id, t]) => [id, `${t?.name || 'Xe'}${t?.truck_date ? ' · ' + String(t.truck_date).split('-').reverse().join('/') : ''} (${mine.filter(l => l.truck_id === id && l.apt_stt).length} dòng)`]);
+    .map(([id, t]) => [id, `${t?.name || 'Xe'}${t?.truck_date ? ' · ' + String(t.truck_date).split('-').reverse().join('/') : ''} (${mine.filter(l => l.truck_id === id && l.apt_stt).length} dòng)`]), [mine]);
   const xe = xeOpts.some(o => o[0] === xe0) ? xe0 : ''; // xe đã nhớ nhưng không còn dòng → về Tất cả xe
   const onXe = (l: any) => !xe || l.truck_id === xe;
   const xeName = xe ? (mine.find(l => l.truck_id === xe)?.acc_trucks?.name || '') : '';
@@ -56,7 +63,9 @@ export function AccMine() {
   const sentAll = () => run(async () => { if (!(await ask({ title: `Xác nhận đã gửi APT ${price.length} dòng?`, message: 'Giá nháp APT các dòng đổi theo giá đề xuất, dòng chốt ngay. HĐ chính thức lệch giá sẽ báo đỏ.', ok: 'Đã gửi APT' }))) return;
     for (const l of price) await db.rpc('acc_line_reply', { p_id: l.id, p_reply: 'da_gui_gia', p_note: 'Gửi APT hàng loạt' }); reload(); }, 'Đã chốt các dòng theo giá đề xuất');
   const c = (k: string) => todo.filter(l => l.status === k).length;
-  const match = (l: any) => !q || stripVN([l.md, l.hh, l.ten_apt, l.ten_ht, l.inv_no, l.acc_trucks?.name].join(' ')).toLowerCase().includes(stripVN(q).toLowerCase());
+  // Chuỗi tìm của từng dòng chỉ dựng 1 lần khi dữ liệu đổi (trước đây dựng lại cho mọi dòng ở mỗi phím gõ)
+  const tim = useMemo(() => new Map(all.map(l => [l.id, stripVN([l.md, l.ma_dong, l.hh, l.ten_apt, l.ten_ht, l.inv_no, l.acc_trucks?.name].join(' ')).toLowerCase()])), [all]);
+  const qq = stripVN(q).toLowerCase(); const match = (l: any) => !qq || tim.get(l.id)!.includes(qq);
   const view = (tab === 'todo' ? todo.filter(l => !st || l.status === st) : tab === 'price' ? price : tab === 'free' ? free
     : mine.filter(l => !hd || (hd === 'co' ? !!l.inv_no : hd === 'mot' ? l.inv_result === 'mot_phan' : !l.inv_no))).filter(match);
   const pg = usePager('acc_mine', [tab, st, hd, q, xe]);
@@ -125,8 +134,10 @@ export function AccMine() {
       <Button size="sm" variant="primary" onClick={copyAll}>📋 Copy tất cả gửi APT</Button><Button size="sm" onClick={exportPrice}>⬇ Xuất Excel{xt.length ? ` (+${xt.length} xuất thẳng)` : ''}</Button><Button size="sm" variant="success" loading={busy} onClick={sentAll}>✓ Đã gửi APT tất cả</Button></div>}
     <div className="mb-3 flex flex-wrap items-center gap-2"><Input className="max-w-xs" placeholder="🔎 MD, mã HH, tên hàng, số HĐ, xe…" value={q} onChange={e => setQ(e.target.value)} />
       {tab === 'all' && <span className="text-xs text-ink-500">Bấm vào dòng để xem chi tiết / sửa giá khách (khi HĐ ký APT chưa về).</span>}
-      {tab === 'all' && <Select className="w-48" placeholder="HĐ đầu vào: tất cả" options={[['co', 'Đã có HĐ'], ['chua', 'Chưa có HĐ'], ['mot', 'Mới xuất một phần']]} value={hd} onChange={setHd} />}</div>
-    {loading ? <Loading /> : !view.length ? <Card><Empty>{tab === 'todo' ? '🎉 Không có dòng nào cần bạn xử lý' : 'Không có dòng'}</Empty></Card> :
+      {tab === 'all' && <Select className="w-48" placeholder="HĐ đầu vào: tất cả" options={[['co', 'Đã có HĐ'], ['chua', 'Chưa có HĐ'], ['mot', 'Mới xuất một phần']]} value={hd} onChange={setHd} />}
+      {dangTai && !loading && <span className="text-xs text-ink-400">Đang cập nhật…</span>}</div>
+    <ErrorBox error={error} />
+    {loading ? <Loading /> : !view.length ? <Card><Empty>{error && all === NONE ? 'Chưa tải được dữ liệu' : tab === 'todo' ? '🎉 Không có dòng nào cần bạn xử lý' : 'Không có dòng'}</Empty></Card> :
       tab === 'all' ? <Card bodyClass="p-0"><Table head={['Xe', 'MD', 'Tên hàng', 'SL', 'Giá APT', 'Giá khách', 'Biên NT', 'Trạng thái', 'HĐ đầu vào']}>{pg.slice(view).map(l =>
         <tr key={l.id} className="cursor-pointer hover:bg-ink-50" onClick={() => setSel(l)}><Td className="whitespace-nowrap text-xs">{l.acc_trucks?.name}<div className="text-ink-400">{l.hh}</div></Td>
           <Td className="whitespace-nowrap text-xs">{l.ma_dong || l.md}{a.isLead && l.sale_id !== a.me.id && <div className="text-ink-400">{a.personName(l.sale_id)}</div>}</Td>
