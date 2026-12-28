@@ -646,3 +646,11 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - **Dữ liệu thật trong file kiểm thử / mẫu:** thay bằng dữ liệu giả cùng định dạng: số CCCD / MST cá nhân, số điện thoại, username khách, tên hộ kinh doanh, tên và tài khoản sale. Test đối soát xe 25/10 (file mẫu ngoài repo) đọc bảng tên sale ↔ tài khoản từ `tests/fixtures/xe2510.json` (`sale_map`, `sale_accs`) thay vì ghi trong code.
   - **Chưa xử lý:** migration cũ (`0007_seed`, `0016_v10`, `0019_v12`) và `setup.sql` vẫn còn email Admin, tên / tài khoản sale; theo quy ước không sửa migration cũ. Dữ liệu cũ vẫn nằm trong **lịch sử git**: muốn xóa hẳn phải viết lại lịch sử repo (việc riêng, cần quyết định riêng).
 - **Test:** `supabase/tests/99zw_v83.sql`; toàn bộ `npm test` + `db:test` chạy lại với dữ liệu giả.
+
+## Bản 84 — Sửa lỗi up tờ khai bị quá giờ (28/12/2026)
+
+- **Lỗi:** Kho tờ khai → Up tờ khai báo `canceling statement due to statement timeout`, lưu 0 file (gặp ở xe1312APT, 5/5 tờ).
+- **Nguyên nhân:** bước ghép dòng (`app.tk_ghep_xe`): với mỗi dòng hàng của xe, máy chủ quét và chuẩn hóa tên lại toàn bộ `out_items` (~1.500 dòng), vượt giới hạn 8 giây. Sổ hàng càng dài càng dễ gặp. File tờ khai không có lỗi.
+- **Sửa (migration `0083_v84.sql`):** thêm chỉ mục `out_items(acc_line_id)`; danh sách dòng của xe chỉ tính 1 lần (`materialized`) rồi mới ghép. Quy tắc ghép giữ nguyên Bản 80. Không đổi dữ liệu, không đổi giao diện.
+- **Sau khi chạy migration:** up lại đúng thư mục của xe bị lỗi.
+- **Test:** `supabase/tests/99zx_v84.sql` (có chỉ mục + `materialized`; up tờ khai 75 dòng ghép đủ khi sổ ~1.600 dòng). Đo trên dữ liệu thật của xe1312APT: bước lấy danh sách dòng còn 0,2 giây.
