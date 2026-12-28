@@ -672,4 +672,5 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - **👤 Tồn theo sale** và **✅ Duyệt giá** giữ nguyên như cũ, thành 2 tab (`#/hd/ql?tab=duyet`).
 - **Chưa làm:** tab Đối chiếu MISA (nạp Excel sổ bán hàng MISA) — chờ file mẫu thật.
 - Migration `0085_v86.sql` chỉ thêm hàm đọc `so_hd`, `so_hd_di`, `so_hd_canh_bao`; chạy trước khi đưa giao diện lên.
+- **Bản 86b** (`0086_v86b.sql`): tab Theo xe hàng tính gộp 1 lần thay vì quét lại sổ cho từng dòng (6,4 giây → dưới 1 giây), kết quả không đổi.
 - **Test:** `supabase/tests/99zz_v86.sql`, `tests/sohd.test.ts`, e2e tay `tests/e2e/v86.cjs`.
