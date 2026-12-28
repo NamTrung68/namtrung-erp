@@ -1,4 +1,4 @@
-// Bản 84 — Bộ lọc phiếu HĐ dùng chung (Chờ duyệt nháp / Bị trả / Đang xử lý / Đã ký, Lưu trữ HĐ).
+// Bản 85 — Bộ lọc phiếu HĐ dùng chung (Chờ duyệt nháp / Bị trả / Đang xử lý / Đã ký, Lưu trữ HĐ).
 // 1 ô tìm mọi thông tin + các ô lọc riêng. Lọc ở máy chủ (out_invoices_page, tham số loc) nên tìm được cả HĐ cũ ngoài 500 dòng đang hiện.
 import React, { useEffect, useState } from 'react';
 import { Button, cx, Field, Input } from '../../components/ui';

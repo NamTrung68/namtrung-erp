@@ -223,7 +223,7 @@ export function KyList({ data, render, onShip, timNgoai = false }: { data: any[]
   const cntSc = useMemo(() => { const c: Record<string, number> = { chua: 0, thieu: 0, du: 0, cung_chua: 0 }; base.forEach(v => { c[scanKey(st[v.id]?.scan)]++; if (!st[v.id]?.scan?.cung_at) c.cung_chua++; }); return c; }, [base, st]);
   const rows = useMemo(() => base.filter(v => (!hs || hsOf(st[v.id]) === hs) && (!sc || (sc === 'cung_chua' ? !st[v.id]?.scan?.cung_at : scanKey(st[v.id]?.scan) === sc))), [base, hs, sc, st]);
   return <>
-    {/* Bản 84: timNgoai = màn hình đã có bộ lọc chung (LocHd) → không hiện thêm ô tìm riêng */}
+    {/* Bản 85: timNgoai = màn hình đã có bộ lọc chung (LocHd) → không hiện thêm ô tìm riêng */}
     <div className="mb-2 flex flex-wrap items-center gap-2">{!timNgoai && <Input className="max-w-sm" placeholder="🔎 Tìm số HĐ, ID đơn (cả đơn), tên / MST khách…" value={q} onChange={e => setQ(e.target.value)} />}
       <span className="text-xs text-ink-500">{timNgoai ? 'Lọc theo mã đơn' : 'Gõ ID đơn'} → “Chọn tất cả đang lọc” để xuất chứng từ cả đơn.</span></div>
     <div className="mb-2 flex flex-wrap gap-1.5 text-xs">

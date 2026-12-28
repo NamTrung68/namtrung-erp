@@ -31,7 +31,7 @@ function LineCard({ l, children, onOpen }: { l: any; children?: React.ReactNode;
   </div>;
 }
 
-/** Bản 84: giữ dữ liệu lần xem trước (theo tài khoản, chỉ trong bộ nhớ trang) → mở lại là hiện ngay, đồng thời tải bản mới ở nền */
+/** Bản 85: giữ dữ liệu lần xem trước (theo tài khoản, chỉ trong bộ nhớ trang) → mở lại là hiện ngay, đồng thời tải bản mới ở nền */
 let nho: { uid: string; rows: any[] } | null = null;
 const NONE: any[] = [];
 const loadMine = () => fetchAll<any>(() => db.from('acc_lines').select(SEL).eq('is_test', false).order('updated_at', { asc: false }).order('id'), 20000, 1000, 2);

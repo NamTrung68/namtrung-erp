@@ -1,10 +1,10 @@
--- Kiểm thử bản 84: đổi cách tính RLS không đổi ai xem được gì; bộ lọc đủ thông tin của out_invoices_page (p.loc)
+-- Kiểm thử bản 85: đổi cách tính RLS không đổi ai xem được gì; bộ lọc đủ thông tin của out_invoices_page (p.loc)
 \set ON_ERROR_STOP 1
 create or replace function pg_temp.as_user(p_email text) returns void language plpgsql as $$
 begin perform set_config('request.jwt.claim.sub', coalesce((select id::text from public.profiles where email = p_email), ''), false); perform set_config('nt.scope', '', false); end $$;
 create or replace function pg_temp.check(p boolean, p_msg text) returns void language plpgsql as $$
 begin if p is not true then raise exception 'FAIL: %', p_msg; end if; end $$;
-/* mã phiếu bản 84 khớp bộ lọc, theo quyền người đang đăng nhập */
+/* mã phiếu bản 85 khớp bộ lọc, theo quyền người đang đăng nhập */
 create or replace function pg_temp.loc(p_loc jsonb, p_status text default '') returns text language sql as $$
   select coalesce(string_agg(r->>'code', ',' order by r->>'code'), '') from jsonb_array_elements(public.out_invoices_page(jsonb_build_object('limit', 500, 'status', p_status, 'loc', p_loc))->'rows') r where r->>'code' like 'XHD84%' $$;
 grant execute on all functions in schema pg_temp to authenticated;
@@ -14,7 +14,7 @@ insert into public.acc_lines(id, truck_id, line_key, luong, status, sale_id, md,
   select ('00000000-0000-0000-0084-0000000000c' || k)::uuid, '00000000-0000-0000-0084-000000000001', 'L84' || k, lu, st, (select id from public.profiles where email = em), 'MD8401', k, 10, te
     from (values (1, 'A', 'ok', 'a@nt.vn', false), (2, 'A', 'blocked', null, false), (3, 'C', 'info', null, false), (4, 'A', 'pending_approval', 'b@nt.vn', false), (5, 'A', 'ok', 'a@nt.vn', true)) v(k, lu, st, em, te);
 
--- 1) RLS: từng tài khoản thấy đúng tập dòng theo quy tắc cũ (tính lại bằng app.in_tree … như trước bản 84)
+-- 1) RLS: từng tài khoản thấy đúng tập dòng theo quy tắc cũ (tính lại bằng app.in_tree … như trước bản 85)
 do $$
 declare u record; cu text; moi text; n int := 0; q text;
   luat constant jsonb := jsonb_build_object(

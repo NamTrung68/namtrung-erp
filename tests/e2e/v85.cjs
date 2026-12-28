@@ -1,7 +1,7 @@
-// v84: Đối soát xe của tôi tải nhanh (1.600 dòng) + bộ lọc đủ thông tin 4 tab Hóa đơn của tôi. Dữ liệu giả, tự nạp.
+// v85: Đối soát xe của tôi tải nhanh (1.600 dòng) + bộ lọc đủ thông tin 4 tab Hóa đơn của tôi. Dữ liệu giả, tự nạp.
 // Cần: build với SUPABASE_URL=http://localhost:54321 rồi restart.sh
 const { chromium } = require('playwright'); const fs = require('fs'); const { execFileSync } = require('child_process');
-const BASE = 'http://localhost:8080/'; const SHOTS = process.env.SHOTS || '/tmp/v84-shots'; fs.mkdirSync(SHOTS, { recursive: true });
+const BASE = 'http://localhost:8080/'; const SHOTS = process.env.SHOTS || '/tmp/v85-shots'; fs.mkdirSync(SHOTS, { recursive: true });
 const errors = []; const ok = (c, m) => { if (!c) { errors.push('FAIL ' + m); console.log('  ✗ ' + m); } else console.log('  ✓ ' + m); };
 const sql = q => execFileSync('psql', ['-h', '/var/tmp/pg', '-p', '5433', '-U', 'postgres', '-d', 'nt_e2e', '-Atqv', 'ON_ERROR_STOP=1', '-c', q]).toString().trim();
 (async () => {
@@ -38,5 +38,5 @@ const sql = q => execFileSync('psql', ['-h', '/var/tmp/pg', '-p', '5433', '-U', 
   await a.click('button:has-text("Xóa lọc")'); await a.waitForSelector('text=/Tất cả 500/', H); ok(true, 'xóa lọc về như cũ');
   await a.fill(o, 'HH-khong-co'); await a.waitForSelector('text=Không có HĐ đã ký nào khớp bộ lọc', H); ok(true, 'không khớp → báo rõ');
   const m = await login('a@nt.vn', { width: 390, height: 844 }); await m.goto(BASE + '#/hd?tab=tra'); await m.waitForSelector(o); await m.fill(o, 'ke thep'); await m.click('button:has-text("Lọc chi tiết")'); await m.waitForTimeout(900); ok(await m.evaluate(() => document.documentElement.scrollWidth) === 390, 'điện thoại không tràn ngang'); await m.screenshot({ path: SHOTS + '/5-mobile.png' });
-  await browser.close(); console.log(errors.length ? errors.join('\n') : 'V84 E2E OK'); process.exit(errors.length ? 1 : 0);
+  await browser.close(); console.log(errors.length ? errors.join('\n') : 'V85 E2E OK'); process.exit(errors.length ? 1 : 0);
 })().catch(e => { console.error(errors.join('\n'), e); process.exit(1); });

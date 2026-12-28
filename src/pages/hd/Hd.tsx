@@ -118,7 +118,7 @@ export function HdSale() {
   React.useEffect(() => { if (query.tab) go2(query.tab); }, [query.tab]); // bản 40: thông báo chuyển phát mở thẳng tab
   const close = () => { setOpen(null); if (location.hash.includes('inv=')) go('/hd'); };
   const { data: saleOpts } = useLoad(() => a.seesTeam ? db.rpc<any[]>('out_sale_opts') : Promise.resolve([]), []);
-  const lc = useLoc(); const loc = lc.gui; const dangLoc = !!loc; // bản 84: bộ lọc dùng chung cho 4 tab phiếu
+  const lc = useLoc(); const loc = lc.gui; const dangLoc = !!loc; // bản 85: bộ lọc dùng chung cho 4 tab phiếu
   const { data: cnt } = useLoad(() => db.rpc<any>('out_invoices_page', { p: { limit: 0, sale, hd, loc } }), [sale, hd, rev, JSON.stringify(loc)]);
   const { data: st } = useLoad(() => db.rpc<any>('out_items_stats', { p_mode: 'mine' }), [rev]);
   const c = (k: string) => Number(cnt?.counts?.[k] || 0);

@@ -647,15 +647,15 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
   - **Chưa xử lý:** migration cũ (`0007_seed`, `0016_v10`, `0019_v12`) và `setup.sql` vẫn còn email Admin, tên / tài khoản sale; theo quy ước không sửa migration cũ. Dữ liệu cũ vẫn nằm trong **lịch sử git**: muốn xóa hẳn phải viết lại lịch sử repo (việc riêng, cần quyết định riêng).
 - **Test:** `supabase/tests/99zw_v83.sql`; toàn bộ `npm test` + `db:test` chạy lại với dữ liệu giả.
 
-## Bản 84 — Đối soát xe tải nhanh, bộ lọc đủ thông tin ở Hóa đơn của tôi (28/12/2026)
+## Bản 85 — Đối soát xe tải nhanh, bộ lọc đủ thông tin ở Hóa đơn của tôi (28/12/2026)
 
 - **Đối soát xe của tôi tải chậm:** đo trên máy chủ thật, mỗi lần mở mất 0,8–0,9 giây chỉ để kiểm quyền, vì quy tắc xem (RLS) gọi lại hàm kiểm quyền cho **từng dòng** (1.600 dòng).
-  - Migration `0083_v84.sql`: bọc hàm kiểm quyền trong `(select …)` để mỗi truy vấn chỉ kiểm 1 lần, áp cho `acc_lines`, `acc_trucks`, `acc_events`, `out_items`, `out_invoices`, `out_invoice_lines`. **Ai xem được gì giữ nguyên.** Quy ước: RLS mới viết theo kiểu `sale_id = any((select app.my_scope())::uuid[])`, không gọi `app.in_tree(cột)` trên bảng nhiều dòng.
+  - Migration `0084_v85.sql`: bọc hàm kiểm quyền trong `(select …)` để mỗi truy vấn chỉ kiểm 1 lần, áp cho `acc_lines`, `acc_trucks`, `acc_events`, `out_items`, `out_invoices`, `out_invoice_lines`. **Ai xem được gì giữ nguyên.** Quy ước: RLS mới viết theo kiểu `sale_id = any((select app.my_scope())::uuid[])`, không gọi `app.in_tree(cột)` trên bảng nhiều dòng.
   - Trang giữ danh sách lần xem trước (trong bộ nhớ, theo tài khoản): mở lại hiện ngay, tải bản mới ở nền; xử lý 1 dòng xong danh sách không biến mất. Gõ tìm không dựng lại chuỗi của mọi dòng ở mỗi phím. Lỗi tải thì báo, không hiện "Không có dòng nào cần xử lý".
 - **Hóa đơn của tôi — bộ lọc chung cho 4 tab** Chờ tôi duyệt nháp / Bị trả / Đang xử lý / Đã ký (và màn Lưu trữ HĐ), `src/pages/hd/LocHd.tsx`:
   - 1 ô tìm mọi thông tin: tên hàng, mã hàng, khách, MST, username, mã đơn, số HĐ vào / ra, xe, sale, mã tra cứu, tổng tiền, ngày. Không cần gõ dấu; nhiều từ thì phải có đủ.
   - ⚙ Lọc chi tiết: tên hàng, khách, mã đơn, số HĐ, xe, khoảng ngày, khoảng tiền — ghép được với nhau.
   - Đổi tab vẫn giữ bộ lọc, số trên tab là số phiếu khớp; dòng hiện tên mặt hàng khớp (🔎). Tab gộp nhiều trạng thái có nút chọn riêng từng trạng thái.
   - Lọc ở máy chủ (`out_invoices_page`, tham số `loc`) nên tìm được cả HĐ đã ký cũ ngoài 500 dòng đang hiện.
-- **Thứ tự cập nhật:** chạy migration `0083_v84.sql` trước, rồi mới đưa giao diện lên (giao diện mới chạy với máy chủ cũ thì bộ lọc không có tác dụng).
-- **Test:** `supabase/tests/99zx_v84.sql` (so từng tài khoản thấy đúng tập dòng như quy tắc cũ; bộ lọc), e2e tay `tests/e2e/v84.cjs` (dữ liệu giả tự nạp).
+- **Thứ tự cập nhật:** chạy migration `0084_v85.sql` trước, rồi mới đưa giao diện lên (giao diện mới chạy với máy chủ cũ thì bộ lọc không có tác dụng).
+- **Test:** `supabase/tests/99zy_v85.sql` (so từng tài khoản thấy đúng tập dòng như quy tắc cũ; bộ lọc), e2e tay `tests/e2e/v85.cjs` (dữ liệu giả tự nạp).

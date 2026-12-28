@@ -16942,19 +16942,19 @@ create policy qimg_read on storage.objects for select to authenticated using (bu
 reset search_path;
 
 
--- >>>>> supabase/migrations/0083_v84.sql
+-- >>>>> supabase/migrations/0084_v85.sql
 -- =====================================================================
--- 0083 · Bản 84 (28/12/2026) — Đối soát xe tải nhanh + bộ lọc đủ thông tin ở Hóa đơn của tôi
+-- 0084 · Bản 85 (28/12/2026) — Đối soát xe tải nhanh + bộ lọc đủ thông tin ở Hóa đơn của tôi
 --  1. Quy tắc xem (RLS) của dòng đối soát / xe / nhật ký / dòng HĐ vào / phiếu HĐ: trước đây PostgreSQL chạy lại hàm
 --     kiểm quyền cho TỪNG DÒNG (1.600 dòng ≈ 0,8–0,9 giây mỗi lần mở trang). Nay bọc trong (select …) → mỗi lần gọi chỉ
---     kiểm quyền 1 lần. Ai xem được gì GIỮ NGUYÊN, chỉ đổi cách tính (test 99zx_v84 so từng người, trước và sau).
+--     kiểm quyền 1 lần. Ai xem được gì GIỮ NGUYÊN, chỉ đổi cách tính (test 99zy_v85 so từng người, trước và sau).
 --  2. out_invoices_page(p) nhận thêm p.loc = { q, kh, hang, md, so, xe, tu, den, tien_tu, tien_den }:
 --     q = tìm mọi thông tin; các ô còn lại lọc riêng từng mục. Không phân biệt dấu / hoa thường, nhiều từ = phải có đủ.
 --     counts cũng đếm theo loc (lấy bằng lần gọi limit = 0; gọi kèm status + limit > 0 thì counts chỉ có trạng thái đó). Dòng trả thêm hang_khop = tên hàng khớp từ khóa. Không truyền loc → chạy y như cũ.
 --  Không đổi dữ liệu.
 -- =====================================================================
 set search_path = public, app, extensions;
-select public.backup_create('Trước khi cập nhật bản 84');
+select public.backup_create('Trước khi cập nhật bản 85');
 
 -- ---------- 1. Quy tắc xem: kiểm quyền 1 lần / truy vấn ----------
 drop policy if exists acc_lines_read on public.acc_lines;
