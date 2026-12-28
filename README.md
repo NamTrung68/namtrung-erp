@@ -670,7 +670,17 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - **📥 HĐ nhập vào / 📤 HĐ xuất ra / 🚚 Theo xe hàng:** cùng nguồn số, bấm vào dòng để đi tiếp HĐ nhập ↔ mặt hàng ↔ HĐ xuất ↔ xe. Theo xe: dòng nháp chưa có HĐ nhập tách rõ thiếu HĐ / chờ hợp quy / APT xuất thẳng.
 - Bộ lọc chung như Bản 85, lọc thêm theo sale và tình trạng; **⬇ Excel** từng tab theo bộ lọc. Excel HĐ xuất ra: mỗi mặt hàng 1 dòng, cột gần giống sổ chi tiết bán hàng để dò với MISA.
 - **👤 Tồn theo sale** và **✅ Duyệt giá** giữ nguyên như cũ, thành 2 tab (`#/hd/ql?tab=duyet`).
-- **Chưa làm:** tab Đối chiếu MISA (nạp Excel sổ bán hàng MISA) — chờ file mẫu thật.
+- Tab Đối chiếu MISA: xem Bản 87.
 - Migration `0085_v86.sql` chỉ thêm hàm đọc `so_hd`, `so_hd_di`, `so_hd_canh_bao`; chạy trước khi đưa giao diện lên.
 - **Bản 86b** (`0086_v86b.sql`): tab Theo xe hàng tính gộp 1 lần thay vì quét lại sổ cho từng dòng (6,4 giây → dưới 1 giây), kết quả không đổi.
 - **Test:** `supabase/tests/99zz_v86.sql`, `tests/sohd.test.ts`, e2e tay `tests/e2e/v86.cjs`.
+
+## Bản 87 — Sổ hóa đơn: Đối chiếu tồn kho MISA (28/12/2026)
+
+- Sổ hóa đơn → **⚖️ Đối chiếu MISA** (kế toán / BGĐ): nạp Excel báo cáo **Tổng hợp tồn kho** của MISA → so từng **mã hàng** với ERP. File chỉ đọc trên trình duyệt, không ghi vào ERP hay MISA; tải lại trang thì nạp lại.
+- Tự nhận kỳ trên dòng tiêu đề (Năm / Quý / Tháng / Từ ngày … đến ngày …), sửa được. Tự tìm cột theo tên, nhiều kho thì cộng lại. Kiểm dòng Tổng cộng và báo mã mà chính MISA có đầu kỳ + nhập − xuất khác cuối kỳ.
+- Kết quả: MISA chưa xuất kho đủ (ERP đã ký HĐ) · MISA xuất nhiều hơn · lệch SL nhập · lệch giá trị nhập · nghi cùng hàng khác mã (cùng tên + SL) · chỉ có trên MISA · chỉ có trên ERP · khớp. So tổng **đầu kỳ + nhập** vì hàng năm trước MISA để ở đầu kỳ còn ERP có thể ghi là nhập. Xuất của ERP = HĐ đã ký.
+- Bấm số HĐ để mở phiếu; ⬇ Excel theo nhóm đang xem.
+- Tab Nhập – Xuất – Tồn thêm **⬇ Mẫu tồn kho MISA**: tồn kho ERP đúng 12 cột của báo cáo MISA.
+- Không có migration.
+- **Test:** `tests/tonmisa.test.ts`, e2e tay `tests/e2e/v87.cjs`.
