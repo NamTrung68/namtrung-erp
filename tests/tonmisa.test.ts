@@ -39,3 +39,9 @@ test('xuất theo mẫu MISA rồi đọc lại: khớp 100%', () => {
   const erp = gopErp([e('HH1', 'Lọ', 250, 11640, 50, 3), e('MD2', 'Giày', 120, 93204, 120)]); const b = bangMauMisa(erp, 'Năm 2026'); assert.equal(b[3].length, 12); assert.equal(b[5][1], 'HH1');
   const f = docTonMisa(b); assert.deepEqual(f.canhBao, []); assert.ok(doiChieu(f.rows, erp).every(r => r.loai === 'khop'));
 });
+
+test('số lượng khớp nhưng tiền tồn còn (MISA chưa tính giá xuất) và tồn cũ không tính là lệch', () => {
+  const m = docTonMisa(FILE([dong('A', 'a', 'c', _, _, 10, 100000, 10, _, _, 100000), dong('B', 'b', 'c', 5, 500, _, _, _, _, 5, 500), dong('C', 'c', 'c', _, _, 2, 20, _, _, 2, 20), dong('D', 'd', 'c', _, _, 10, 100000, 10, 99500, _, 500)], Array(8).fill(0))).rows;
+  const l = Object.fromEntries(doiChieu(m, gopErp([e('A', 'a', 10, 10000, 10), e('D', 'd', 10, 10000, 10)])).map(r => [r.ma, r.loai]));
+  assert.deepEqual(l, { A: 'chua_tinh_gia', B: 'misa_cu', C: 'chi_misa', D: 'khop' }); // D: lệch 500 đ do làm tròn → vẫn khớp
+});

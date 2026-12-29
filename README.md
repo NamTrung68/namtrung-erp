@@ -694,3 +694,15 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - **Bớt gọi máy chủ:** nhớ kết quả vừa xem 60 giây (đổi tab / đổi tháng qua lại hiện ngay); ô cảnh báo chỉ tính ở tab Nhập – Xuất – Tồn; số chờ duyệt giá đếm bằng câu nhẹ.
 - Migration `0087_v88.sql`: `so_hd` trả thêm `phieu[].tt`, `sau`, `nay`. Số tồn đầu / nhập / xuất / tồn cuối không đổi. Đưa giao diện lên trước rồi chạy migration.
 - **Test:** thêm vào `99zz_v86.sql`, `tests/e2e/v86.cjs`.
+
+## Bản 89 — Đối chiếu MISA: kết luận rõ và việc cần làm (29/12/2026)
+
+- Đầu màn có 3 ô: **✅ Khớp — yên tâm** · **⚠ Cần xử lý** (mở sẵn) · **🗄 Tồn cũ chỉ trên MISA** (không có trên ERP, trong kỳ không nhập, không xuất — không tính là lệch).
+- Danh sách **Việc cần làm** cho từng nhóm lệch; file Excel thêm cột "Việc cần làm".
+- "Khớp" nay đòi cả **tiền tồn** bằng nhau (chừa 1.000 đ làm tròn). Số lượng khớp mà tiền tồn khác → nhóm **MISA chưa đúng tiền tồn** (thường do chưa chạy "Tính giá xuất kho").
+- Mã chỉ có trên MISA mà trong kỳ có nhập / xuất → nhóm riêng cần xem.
+- Bảng tổng tiền chỉ cộng mã **có ở cả 2 bên**.
+- Kỳ so khác kỳ ghi trong file → cảnh báo đỏ và nút **Về đúng kỳ file**.
+- Không có migration.
+- **Test:** `tests/tonmisa.test.ts`, e2e tay `tests/e2e/v87.cjs`.
+
