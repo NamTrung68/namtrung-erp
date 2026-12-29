@@ -55,18 +55,28 @@ export async function docFile(f: File): Promise<any[][]> {
   for (let i = 0; i < s.nrows; i++) out.push(Array.from({ length: s.ncols }, (_, j) => s.cells.get(cellKey(i, j))?.v ?? null)); return out;
 }
 
-export type Loai = 'chua_xuat' | 'xuat_thua' | 'lech_vao' | 'lech_tien' | 'khac_ma' | 'chi_misa' | 'chi_erp' | 'khop';
-export const LOAI: Record<Loai, [string, string, string]> = {
-  chua_xuat: ['MISA chưa xuất kho đủ', 'red', 'ERP đã ký HĐ, MISA chưa ghi xuất hoặc ghi thiếu số lượng'], xuat_thua: ['MISA xuất nhiều hơn', 'red', 'MISA ghi xuất nhiều hơn số HĐ đã ký trên ERP'],
-  lech_vao: ['Lệch SL nhập', 'red', 'Đầu kỳ + nhập của MISA khác ERP'], lech_tien: ['Lệch giá trị nhập', 'amber', 'Số lượng bằng nhau nhưng giá trị nhập khác'],
-  khac_ma: ['Nghi cùng hàng, khác mã', 'amber', 'Cùng tên hàng và số lượng nhập nhưng 2 bên dùng 2 mã'], chi_misa: ['Chỉ có trên MISA', 'purple', 'Mã này không có trong ERP'], chi_erp: ['Chỉ có trên ERP', 'purple', 'Mã này không có trong file MISA'], khop: ['Khớp', 'green', 'Số lượng và giá trị nhập khớp'],
+export type Loai = 'chua_xuat' | 'xuat_thua' | 'lech_vao' | 'lech_tien' | 'khac_ma' | 'chua_tinh_gia' | 'chi_erp' | 'chi_misa' | 'khop' | 'misa_cu';
+/** [tên nhóm, màu, nghĩa là gì, việc cần làm] — thứ tự khai báo = thứ tự hiện và sắp xếp */
+export const LOAI: Record<Loai, [string, string, string, string]> = {
+  xuat_thua: ['MISA xuất nhiều hơn', 'red', 'MISA đã xuất kho nhiều hơn số HĐ đã ký trên ERP — ERP vẫn tưởng còn hàng', 'Làm ngay, tạm không xuất HĐ cho các mã này: mở sổ chi tiết trên MISA xem chứng từ xuất / số HĐ, rồi ghi nhận HĐ đó trên ERP'],
+  chua_xuat: ['MISA chưa xuất kho đủ', 'red', 'ERP đã ký HĐ, MISA chưa ghi xuất hoặc ghi thiếu số lượng', 'Kế toán ghi phiếu xuất kho trên MISA cho các số HĐ ở cột cuối'],
+  lech_vao: ['Lệch SL nhập', 'red', 'Đầu kỳ + nhập của MISA khác ERP', 'Đối chiếu số lượng trên HĐ đầu vào, sửa bên nhập sai'],
+  lech_tien: ['Lệch giá trị nhập', 'amber', 'Số lượng bằng nhau nhưng tiền nhập khác', 'Mở HĐ đầu vào xem đơn giá đúng, sửa bên sai (MISA hoặc ERP)'],
+  khac_ma: ['Nghi cùng hàng, khác mã', 'amber', 'Cùng tên hàng và số lượng nhập nhưng 2 bên dùng 2 mã', 'Thống nhất 1 mã hàng ở cả 2 bên'],
+  chi_erp: ['Chỉ có trên ERP', 'purple', 'ERP có, file MISA không có mã này', 'Kế toán xem đã nhập kho trên MISA chưa (hàng mới về), hoặc MISA đang dùng mã khác'],
+  chi_misa: ['MISA có phát sinh, ERP không có', 'purple', 'Trong kỳ MISA có nhập / xuất mã này nhưng ERP không có', 'Xem hàng này có cần theo dõi trên ERP không; nếu cần thì nạp HĐ đầu vào vào ERP'],
+  chua_tinh_gia: ['MISA chưa đúng tiền tồn', 'amber', 'Số lượng khớp nhưng tiền tồn khác — thường do MISA chưa tính giá xuất kho', 'Kế toán chạy “Tính giá xuất kho” trên MISA, xuất lại file rồi nạp lại'],
+  khop: ['Khớp', 'green', 'Số lượng nhập, xuất, tồn và tiền nhập, tiền tồn đều bằng nhau', 'Không phải làm gì'],
+  misa_cu: ['Tồn cũ chỉ có trên MISA', 'gray', 'Không có trên ERP, trong kỳ không nhập, không xuất', 'Không phải làm gì nếu đúng là hàng cũ anh không đưa lên ERP'],
 };
-export interface KetQua { ma: string; ma2?: string; ten: string; dvt: string; m: DongTon | null; e: (DongTon & { phieu: any[]; hd: string; xe: string }) | null; loai: Loai }
+/** 3 kết luận: đã yên tâm · cần xử lý · ngoài phạm vi so */
+export const CAN_XU_LY = (Object.keys(LOAI) as Loai[]).filter(k => k !== 'khop' && k !== 'misa_cu');
+export interface KetQua { ma: string; ma2?: string; ten: string; dvt: string; m: DongTon | null; e: (DongTon & { phieu: any[]; hd: string; xe: string; dong?: { id: string; gia: number; coPhieu: boolean }[] }) | null; loai: Loai }
 /** Gộp dòng so_hd (xem hàng) theo mã hàng */
 export function gopErp(rows: any[]): NonNullable<KetQua['e']>[] {
   const m = new Map<string, NonNullable<KetQua['e']>>(); const n = (v: any) => Number(v) || 0;
-  for (const r of rows) { const ma = maKey(r.ma_hang); const c = m.get(ma) || { ma, ten: r.ten || '', dvt: r.dvt || '', sl: so0(), gt: so0(), phieu: [], hd: r.hd || '', xe: r.xe || '' };
-    for (const k of K4) { c.sl[k] += n(r[k]); c.gt[k] += n(r['t_' + k]); } c.phieu.push(...(r.phieu || [])); m.set(ma, c); }
+  for (const r of rows) { const ma = maKey(r.ma_hang); const c = m.get(ma) || { ma, ten: r.ten || '', dvt: r.dvt || '', sl: so0(), gt: so0(), phieu: [], hd: r.hd || '', xe: r.xe || '', dong: [] };
+    for (const k of K4) { c.sl[k] += n(r[k]); c.gt[k] += n(r['t_' + k]); } c.phieu.push(...(r.phieu || [])); if (r.id) c.dong!.push({ id: r.id, gia: n(r.dg_nhap), coPhieu: !!r.phieu?.length }); m.set(ma, c); }
   return Array.from(m.values());
 }
 /** So từng mã. "Vào" = đầu kỳ + nhập (hàng năm trước: MISA để ở đầu kỳ, ERP có thể ghi là nhập) nên so tổng vào, rồi so xuất. */
@@ -76,21 +86,22 @@ export function doiChieu(misa: DongTon[], erp: NonNullable<KetQua['e']>[]): KetQ
   // ghép nghi khác mã: cùng tên (bỏ dấu, ký tự lạ) + cùng tổng vào, mỗi bên đúng 1 mã
   const khoa = (d: DongTon) => norm(d.ten).replace(/ /g, '') + '|' + Math.round((d.sl.dau + d.sl.nhap) * 1000); const dem = (ds: DongTon[]) => { const c = new Map<string, DongTon[]>(); ds.forEach(d => { if (norm(d.ten).length < 8) return; const k = khoa(d); c.set(k, [...(c.get(k) || []), d]); }); return c; };
   const ce = dem(Array.from(E.values())), cm = dem(le);
-  for (const m of le) { const k = khoa(m), x = cm.get(k), y = ce.get(k); if (x?.length === 1 && y?.length === 1) { const e = E.get(y[0].ma)!; E.delete(e.ma); out.push({ ma: m.ma, ma2: e.ma, ten: m.ten, dvt: m.dvt, m, e, loai: 'khac_ma' }); } else out.push({ ma: m.ma, ten: m.ten, dvt: m.dvt, m, e: null, loai: 'chi_misa' }); }
+  for (const m of le) { const k = khoa(m), x = cm.get(k), y = ce.get(k); if (x?.length === 1 && y?.length === 1) { const e = E.get(y[0].ma)!; E.delete(e.ma); out.push({ ma: m.ma, ma2: e.ma, ten: m.ten, dvt: m.dvt, m, e, loai: 'khac_ma' }); } else out.push({ ma: m.ma, ten: m.ten, dvt: m.dvt, m, e: null, loai: Math.abs(m.sl.nhap) + Math.abs(m.sl.xuat) + Math.abs(m.gt.nhap) + Math.abs(m.gt.xuat) > 0.001 ? 'chi_misa' : 'misa_cu' }); }
   E.forEach(e => out.push({ ma: e.ma, ten: e.ten, dvt: e.dvt, m: null, e, loai: 'chi_erp' }));
   const tt = Object.keys(LOAI); const lon = (r: KetQua) => Math.abs((r.m?.gt.cuoi || 0) - (r.e?.gt.cuoi || 0)); return out.sort((a, b) => tt.indexOf(a.loai) - tt.indexOf(b.loai) || lon(b) - lon(a) || a.ma.localeCompare(b.ma));
 }
 function xep(m: DongTon, e: DongTon): Loai {
   const E = 0.001; if (Math.abs(m.sl.dau + m.sl.nhap - e.sl.dau - e.sl.nhap) > E) return 'lech_vao';
   if (e.sl.xuat - m.sl.xuat > E) return 'chua_xuat'; if (m.sl.xuat - e.sl.xuat > E) return 'xuat_thua';
-  return Math.abs(m.gt.dau + m.gt.nhap - e.gt.dau - e.gt.nhap) > 10 ? 'lech_tien' : 'khop';
+  if (Math.abs(m.gt.dau + m.gt.nhap - e.gt.dau - e.gt.nhap) > 10) return 'lech_tien';
+  return Math.abs(m.gt.cuoi - e.gt.cuoi) > 1000 ? 'chua_tinh_gia' : 'khop'; // chừa 1.000 đ cho làm tròn giá xuất
 }
 export const cong = (ds: ({ gt: So4 } | null)[]): So4 => ds.reduce((x, d) => { if (d) for (const k of K4) x[k] += d.gt[k]; return x; }, so0());
 export const phieuKy = (e: KetQua['e']) => (e?.phieu || []).filter(p => (p.tt ? p.tt === 'ky' : p.st === 'da_ky')).map(p => (p.so ? 'HĐ ' + p.so : p.code) + (p.ngay ? ` (${String(p.ngay).split('-').reverse().join('/')}, SL ${Number(p.sl)})` : '')).join('; ');
 
-export const xuatDoiChieu = (rows: KetQua[], ten: string) => writeXlsx(ten, [['Kết quả', 'Mã hàng MISA', 'Mã hàng ERP', 'Tên hàng', 'ĐVT', 'SL vào MISA', 'SL vào ERP', 'SL xuất MISA', 'SL xuất ERP (đã ký)', 'SL tồn MISA', 'SL tồn ERP', 'Chênh SL tồn (MISA − ERP)', 'Giá trị vào MISA', 'Giá trị vào ERP', 'Giá trị tồn MISA', 'Giá trị tồn ERP', 'Chênh giá trị tồn', 'HĐ đã ký trên ERP', 'HĐ nhập', 'Xe hàng'],
-  ...rows.map(r => { const m = r.m, e = r.e; const v = (x: DongTon | null, f: 'sl' | 'gt') => x ? x[f].dau + x[f].nhap : ''; return [LOAI[r.loai][0], m?.ma || '', e?.ma || '', r.ten, r.dvt, v(m, 'sl'), v(e, 'sl'), m?.sl.xuat ?? '', e?.sl.xuat ?? '', m?.sl.cuoi ?? '', e?.sl.cuoi ?? '', (m?.sl.cuoi || 0) - (e?.sl.cuoi || 0), v(m, 'gt'), v(e, 'gt'), m?.gt.cuoi ?? '', e?.gt.cuoi ?? '', (m?.gt.cuoi || 0) - (e?.gt.cuoi || 0), phieuKy(e), e?.hd || '', e?.xe || '']; })],
-  'Doi chieu', true, { fmt: Object.fromEntries([12, 13, 14, 15, 16].map(j => [j, 'int'])) as any });
+export const xuatDoiChieu = (rows: KetQua[], ten: string) => writeXlsx(ten, [['Kết quả', 'Việc cần làm', 'Mã hàng MISA', 'Mã hàng ERP', 'Tên hàng', 'ĐVT', 'SL vào MISA', 'SL vào ERP', 'SL xuất MISA', 'SL xuất ERP (đã ký)', 'SL tồn MISA', 'SL tồn ERP', 'Chênh SL tồn (MISA − ERP)', 'Giá trị vào MISA', 'Giá trị vào ERP', 'Giá trị tồn MISA', 'Giá trị tồn ERP', 'Chênh giá trị tồn', 'HĐ đã ký trên ERP', 'HĐ nhập', 'Xe hàng'],
+  ...rows.map(r => { const m = r.m, e = r.e; const v = (x: DongTon | null, f: 'sl' | 'gt') => x ? x[f].dau + x[f].nhap : ''; return [LOAI[r.loai][0], LOAI[r.loai][3], m?.ma || '', e?.ma || '', r.ten, r.dvt, v(m, 'sl'), v(e, 'sl'), m?.sl.xuat ?? '', e?.sl.xuat ?? '', m?.sl.cuoi ?? '', e?.sl.cuoi ?? '', (m?.sl.cuoi || 0) - (e?.sl.cuoi || 0), v(m, 'gt'), v(e, 'gt'), m?.gt.cuoi ?? '', e?.gt.cuoi ?? '', (m?.gt.cuoi || 0) - (e?.gt.cuoi || 0), phieuKy(e), e?.hd || '', e?.xe || '']; })],
+  'Doi chieu', true, { fmt: Object.fromEntries([13, 14, 15, 16, 17].map(j => [j, 'int'])) as any });
 
 /** Tồn kho ERP theo đúng bố cục báo cáo "Tổng hợp tồn kho" của MISA (12 cột A–L) */
 export function bangMauMisa(erp: DongTon[], ky: string): any[][] {

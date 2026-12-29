@@ -1,7 +1,7 @@
 // Bản 86 — Sổ hóa đơn: Nhập – Xuất – Tồn (#/hd/ql, thay "Duyệt giá & tồn HĐ")
 //  1 nguồn số (hàm so_hd trên máy chủ), 4 cách xem: mặt hàng · HĐ nhập · HĐ xuất · xe hàng; bấm vào dòng để đi tiếp tới chứng từ. Thêm: tồn theo sale, duyệt giá.
 //  Tồn đầu + nhập − xuất (đã ký, theo giá nhập) = tồn cuối. Tồn cuối gồm phần đã lên phiếu chưa ký + phần chưa xuất.
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { Layout } from '../../components/Layout';
 import { Badge, Button, Card, cx, Empty, ErrorBox, Input, Loading, MonthPicker, Select, Tabs, Td, useAction, useLoad } from '../../components/ui';
 import { Pager, usePager } from '../../components/Pager';
@@ -12,6 +12,7 @@ import { InvoiceDetail, OST, TonReport, TraCuu } from '../out/Out';
 import { DuyetGia, laNguoiDuyetGia } from './Hd';
 import { LocHd, useLoc, type Loc } from './LocHd';
 import { DoiChieuMisa } from './DoiChieuMisa';
+import { SuaGia, SuaGiaNhap, type DongGia } from './SuaGiaNhap';
 import { xuatMauMisa } from '../../lib/tonmisa';
 import { xuatHang, xuatRa, xuatVao, xuatXe } from '../../lib/sohd';
 
@@ -54,7 +55,7 @@ export default function SoHd() {
   const a = useApp(); const { query } = useRoute(); const { busy, run } = useAction();
   const acc = a.isAdmin || a.has('ke_toan', 'bgd'); const duocXem = a.isLead || acc || laNguoiDuyetGia(a);
   const [tab, setTabS] = useState<Tab>(() => (query.tab as Tab) || (sessionStorage.getItem('nt_so_tab') as Tab) || 'hang');
-  const [tt, setTt] = useState<Record<string, string>>({}); const [sale, setSale] = useState(''); const [open, setOpen] = useState<string | null>(null); const [rev, setRevS] = useState(0); const setRev = (_?: any) => { nhoSo.clear(); setRevS(x => x + 1); };
+  const [tt, setTt] = useState<Record<string, string>>({}); const [sale, setSale] = useState(''); const [open, setOpen] = useState<string | null>(null); const [suaGia, setSuaGia] = useState<DongGia | null>(null); const [rev, setRevS] = useState(0); const setRev = (_?: any) => { nhoSo.clear(); setRevS(x => x + 1); };
   const [ky, setKy] = useState<Ky>(() => ({ kieu: 'thang', thang: homNay().slice(0, 7), tu: homNay().slice(0, 8) + '01', den: homNay() }));
   const setTab = (t: Tab) => { setTabS(t); sessionStorage.setItem('nt_so_tab', t); };
   useEffect(() => { if (query.tab) setTabS(query.tab as Tab); }, [query.tab]);
@@ -80,7 +81,7 @@ export default function SoHd() {
   }, 'Đã xuất Excel mẫu MISA');
   const cbx = (t: Tab, k: string, nhan: string, n: any, sub: string, tone: string) => <button key={k} onClick={() => xemCb(t, k)} className="rounded-2xl border border-ink-200 bg-white px-4 py-3 text-left shadow-soft transition hover:border-brand-200">
     <Badge color={Number(n) ? tone : 'green'}>{nhan}</Badge><div className="mt-1 font-bold tabular-nums text-ink-900">{n ?? '…'} <span className="font-medium">{sub}</span></div></button>;
-  return <Layout title="Sổ hóa đơn: Nhập – Xuất – Tồn">
+  return <SuaGia.Provider value={a.isAdmin || a.has('ke_toan') ? setSuaGia : null}><Layout title="Sổ hóa đơn: Nhập – Xuất – Tồn">
     <Tabs value={tab} onChange={v => setTab(v as Tab)} tabs={[['hang', '📊 Nhập – Xuất – Tồn'], ['vao', '📥 HĐ nhập vào'], ['ra', '📤 HĐ xuất ra'], ['xe', '🚚 Theo xe hàng'], ...(acc ? [['misa', '⚖️ Đối chiếu MISA'] as [string, string]] : []), ['sale', '👤 Tồn theo sale'],
       ['duyet', <>✅ Duyệt giá {choDuyet > 0 && <Badge color="red">{choDuyet}</Badge>}</>]]} />
     {so && <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -108,7 +109,8 @@ export default function SoHd() {
       {tab === 'duyet' && <DuyetGia rev={rev} onOpen={setOpen} onChanged={() => setRev(x => x + 1)} />}
     </div>
     {open && <InvoiceDetail id={open} acc={a.isAdmin || a.has('ke_toan')} onClose={() => setOpen(null)} onChanged={() => setRev(x => x + 1)} />}
-  </Layout>;
+    {suaGia && <SuaGiaNhap d={suaGia} onClose={() => setSuaGia(null)} onDone={() => { setSuaGia(null); setRev(); }} />}
+  </Layout></SuaGia.Provider>;
 }
 
 type SoP = { p: { xem?: string; loc?: Loc | null; [k: string]: any }; rev: number; onOpen: (id: string) => void };
@@ -124,7 +126,7 @@ const Tong = ({ o }: { o: [string, React.ReactNode, React.ReactNode?][] }) => <d
 /** Mặt hàng: nhập – xuất – tồn. tong = hiện 4 ô tổng (màn chính); không thì là bảng con của 1 HĐ / 1 xe */
 function Hang({ p, rev, onOpen, tong }: SoP & { tong?: boolean }) {
   const cu = !!p.den && p.den < homNay(); const denN = fmtDate(p.den || homNay()); // cu = đang xem kỳ đã qua: số là tại ngày cuối kỳ, không phải hôm nay
-  const pg = usePager(tong ? 'so_hang' : 'so_hang_con', [JSON.stringify(p)]); const q = useSo({ ...p, xem: 'hang' }, pg, rev); const [mo, bam] = useMo(); const t = q.data?.tong;
+  const pg = usePager(tong ? 'so_hang' : 'so_hang_con', [JSON.stringify(p)]); const q = useSo({ ...p, xem: 'hang' }, pg, rev); const [mo, bam] = useMo(); const t = q.data?.tong; const suaGia = useContext(SuaGia);
   const o = (nhan: string, v: any, sub: React.ReactNode, cls = '') => <div className={cx('min-w-0 rounded-2xl border bg-white px-4 py-3 shadow-soft', cls || 'border-ink-200')}><div className="text-xs text-ink-500">{nhan}</div>
     <div className="text-2xl font-bold tabular-nums">{t ? gon(v) : '…'}</div><div className="text-xs tabular-nums text-ink-500">{t ? money(Number(v)) + ' đ' : ''}</div><div className="mt-1 text-xs text-ink-500">{t && sub}</div></div>;
   const dau = <span className="hidden self-center text-center text-2xl font-bold text-ink-300 lg:block">x</span>;
@@ -144,7 +146,7 @@ function Hang({ p, rev, onOpen, tong }: SoP & { tong?: boolean }) {
           <Td className="min-w-[220px]"><div className="flex gap-1.5"><span className="text-ink-400">{mo[r.id] ? '▾' : '▸'}</span><div><div className="line-clamp-2 font-semibold text-ink-900" title={r.ten}>{r.ten}</div><div className="font-mono text-[11px] text-ink-500">{r.ma_hang}{r.part > 1 ? ` (phần ${r.part})` : ''}</div></div></div></Td>
           <Td className="max-w-[200px] text-xs"><b>{r.md || <span className="text-amber-700">Chưa có mã đơn</span>}</b><div className="line-clamp-2 text-ink-500">{[r.khach || r.username, r.sale || 'chưa có sale'].filter(Boolean).join(' · ')}</div></Td>
           <Td className="whitespace-nowrap border-l-2 border-ink-100">HĐ {r.hd || '?'}<div className="text-xs text-ink-500">{r.ngay_vao ? fmtDate(r.ngay_vao) : <span className="text-amber-700">thiếu ngày</span>}{r.xe ? ' · 🚚 ' + r.xe : ''}</div></Td>
-          <Td className="whitespace-nowrap text-right tabular-nums">{sl(r.sl_nhap)} <span className="text-[11px] text-ink-400">{r.dvt}</span></Td><Td className="text-right tabular-nums">{money(Number(r.dg_nhap))}</Td>
+          <Td className="whitespace-nowrap text-right tabular-nums">{sl(r.sl_nhap)} <span className="text-[11px] text-ink-400">{r.dvt}</span></Td><Td className="whitespace-nowrap text-right tabular-nums">{money(Number(r.dg_nhap))}{suaGia && !moi.length && <button title="Sửa giá nhập" aria-label="Sửa giá nhập" className="ml-1 rounded px-1 text-brand-700 hover:bg-brand-50" onClick={ev => { ev.stopPropagation(); suaGia({ id: r.id, ma: r.ma_hang, ten: r.ten, gia: Number(r.dg_nhap) }); }}>✎</button>}</Td>
           <Td className="border-l-2 border-ink-100"><div className="flex flex-wrap gap-1">{!moi.length && <Badge>Chưa xuất</Badge>}{kyN > 0 && <Badge color="green">{kyN === 1 && dky[0].so ? 'HĐ ' + dky[0].so : kyN + ' HĐ đã ký'}</Badge>}{sau.length > 0 && <div><Badge color="sky">Xuất sau kỳ</Badge><div className="mt-0.5 whitespace-nowrap text-[11px] text-sky-700">{sau.length === 1 ? `${sau[0].so ? 'HĐ ' + sau[0].so : sau[0].code}${sau[0].ngay ? ' · ' + fmtDate(sau[0].ngay).slice(0, 5) : ''}` : `${sau.length} phiếu`}</div></div>}{ph.length > kyN && <Badge color="amber">{ph.length - kyN} chưa ký</Badge>}{r.duoi_gia && <Badge color="red">Dưới giá nhập</Badge>}</div></Td>
           <Td className="text-right tabular-nums">{sl(daXuat)}</Td><Td className="text-right tabular-nums">{gia.length === 1 ? money(gia[0]) : gia.length ? <span className="text-xs">{gia.length} giá</span> : '—'}</Td>
           <Td className="whitespace-nowrap border-l-2 border-ink-100 text-right tabular-nums"><b className={cx(con < -0.0001 && 'text-red-600')}>{sl(con)}</b>{con > 0.0001 && tuoi > 30 && <div><Badge color="red">{tuoi} ngày</Badge></div>}{cu && r.nay !== undefined && Math.abs(Number(r.nay) - con) > 0.0001 && <div className="text-[11px] font-medium text-sky-700">nay còn {sl(r.nay)}</div>}</Td><Td className="text-right tabular-nums">{money(Number(r.t_con))}</Td></tr>

@@ -694,3 +694,23 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - **Bớt gọi máy chủ:** nhớ kết quả vừa xem 60 giây (đổi tab / đổi tháng qua lại hiện ngay); ô cảnh báo chỉ tính ở tab Nhập – Xuất – Tồn; số chờ duyệt giá đếm bằng câu nhẹ.
 - Migration `0087_v88.sql`: `so_hd` trả thêm `phieu[].tt`, `sau`, `nay`. Số tồn đầu / nhập / xuất / tồn cuối không đổi. Đưa giao diện lên trước rồi chạy migration.
 - **Test:** thêm vào `99zz_v86.sql`, `tests/e2e/v86.cjs`.
+
+## Bản 89 — Đối chiếu MISA: kết luận rõ và việc cần làm (29/12/2026)
+
+- Đầu màn có 3 ô: **✅ Khớp — yên tâm** · **⚠ Cần xử lý** (mở sẵn) · **🗄 Tồn cũ chỉ trên MISA** (không có trên ERP, trong kỳ không nhập, không xuất — không tính là lệch).
+- Danh sách **Việc cần làm** cho từng nhóm lệch; file Excel thêm cột "Việc cần làm".
+- "Khớp" nay đòi cả **tiền tồn** bằng nhau (chừa 1.000 đ làm tròn). Số lượng khớp mà tiền tồn khác → nhóm **MISA chưa đúng tiền tồn** (thường do chưa chạy "Tính giá xuất kho").
+- Mã chỉ có trên MISA mà trong kỳ có nhập / xuất → nhóm riêng cần xem.
+- Bảng tổng tiền chỉ cộng mã **có ở cả 2 bên**.
+- Kỳ so khác kỳ ghi trong file → cảnh báo đỏ và nút **Về đúng kỳ file**.
+- Không có migration.
+- **Test:** `tests/tonmisa.test.ts`, e2e tay `tests/e2e/v87.cjs`.
+
+## Bản 90 — Kế toán sửa đơn giá nhập (29/12/2026)
+
+- Kế toán / Admin sửa được đơn giá nhập của dòng **chưa lên phiếu nào**: nút **✎** cạnh đơn giá ở Sổ hóa đơn → Nhập – Xuất – Tồn, và **✎ Sửa giá nhập** ở nhóm "Lệch giá trị nhập" của Đối chiếu MISA (có nút điền sẵn giá theo MISA).
+- Bắt buộc ghi lý do; lưu giá cũ / mới / người sửa vào `out_events`. Dòng HĐ tồn tính lại giá xuất khách theo đúng hệ số cũ; giá do sale nhập giữ nguyên.
+- Nạp lại XML của HĐ đầu vào sẽ lấy lại giá ghi trên HĐ.
+- Migration `0088_v90.sql`: chạy trên Supabase trước (hoặc ngay sau) khi đưa giao diện lên; chưa chạy thì bấm Lưu sẽ báo lỗi.
+- **Test:** `supabase/tests/99zzz_v90.sql`.
+
