@@ -706,3 +706,11 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - Không có migration.
 - **Test:** `tests/tonmisa.test.ts`, e2e tay `tests/e2e/v87.cjs`.
 
+## Bản 90 — Kế toán sửa đơn giá nhập (29/12/2026)
+
+- Kế toán / Admin sửa được đơn giá nhập của dòng **chưa lên phiếu nào**: nút **✎** cạnh đơn giá ở Sổ hóa đơn → Nhập – Xuất – Tồn, và **✎ Sửa giá nhập** ở nhóm "Lệch giá trị nhập" của Đối chiếu MISA (có nút điền sẵn giá theo MISA).
+- Bắt buộc ghi lý do; lưu giá cũ / mới / người sửa vào `out_events`. Dòng HĐ tồn tính lại giá xuất khách theo đúng hệ số cũ; giá do sale nhập giữ nguyên.
+- Nạp lại XML của HĐ đầu vào sẽ lấy lại giá ghi trên HĐ.
+- Migration `0088_v90.sql`: chạy trên Supabase trước (hoặc ngay sau) khi đưa giao diện lên; chưa chạy thì bấm Lưu sẽ báo lỗi.
+- **Test:** `supabase/tests/99zzz_v90.sql`.
+

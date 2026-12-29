@@ -45,3 +45,8 @@ test('số lượng khớp nhưng tiền tồn còn (MISA chưa tính giá xuấ
   const l = Object.fromEntries(doiChieu(m, gopErp([e('A', 'a', 10, 10000, 10), e('D', 'd', 10, 10000, 10)])).map(r => [r.ma, r.loai]));
   assert.deepEqual(l, { A: 'chua_tinh_gia', B: 'misa_cu', C: 'chi_misa', D: 'khop' }); // D: lệch 500 đ do làm tròn → vẫn khớp
 });
+
+test('giữ từng dòng ERP để sửa giá nhập: id, giá, đã lên phiếu chưa', () => {
+  const g = gopErp([{ ...e('A', 'a', 10, 100, 0), id: 'i1', dg_nhap: 100 }, { ...e('B', 'b', 10, 100, 5), id: 'i2', dg_nhap: 100 }]);
+  assert.deepEqual(g.map(x => x.dong), [[{ id: 'i1', gia: 100, coPhieu: false }], [{ id: 'i2', gia: 100, coPhieu: true }]]);
+});

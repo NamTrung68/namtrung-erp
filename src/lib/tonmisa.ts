@@ -71,12 +71,12 @@ export const LOAI: Record<Loai, [string, string, string, string]> = {
 };
 /** 3 kết luận: đã yên tâm · cần xử lý · ngoài phạm vi so */
 export const CAN_XU_LY = (Object.keys(LOAI) as Loai[]).filter(k => k !== 'khop' && k !== 'misa_cu');
-export interface KetQua { ma: string; ma2?: string; ten: string; dvt: string; m: DongTon | null; e: (DongTon & { phieu: any[]; hd: string; xe: string }) | null; loai: Loai }
+export interface KetQua { ma: string; ma2?: string; ten: string; dvt: string; m: DongTon | null; e: (DongTon & { phieu: any[]; hd: string; xe: string; dong?: { id: string; gia: number; coPhieu: boolean }[] }) | null; loai: Loai }
 /** Gộp dòng so_hd (xem hàng) theo mã hàng */
 export function gopErp(rows: any[]): NonNullable<KetQua['e']>[] {
   const m = new Map<string, NonNullable<KetQua['e']>>(); const n = (v: any) => Number(v) || 0;
-  for (const r of rows) { const ma = maKey(r.ma_hang); const c = m.get(ma) || { ma, ten: r.ten || '', dvt: r.dvt || '', sl: so0(), gt: so0(), phieu: [], hd: r.hd || '', xe: r.xe || '' };
-    for (const k of K4) { c.sl[k] += n(r[k]); c.gt[k] += n(r['t_' + k]); } c.phieu.push(...(r.phieu || [])); m.set(ma, c); }
+  for (const r of rows) { const ma = maKey(r.ma_hang); const c = m.get(ma) || { ma, ten: r.ten || '', dvt: r.dvt || '', sl: so0(), gt: so0(), phieu: [], hd: r.hd || '', xe: r.xe || '', dong: [] };
+    for (const k of K4) { c.sl[k] += n(r[k]); c.gt[k] += n(r['t_' + k]); } c.phieu.push(...(r.phieu || [])); if (r.id) c.dong!.push({ id: r.id, gia: n(r.dg_nhap), coPhieu: !!r.phieu?.length }); m.set(ma, c); }
   return Array.from(m.values());
 }
 /** So từng mã. "Vào" = đầu kỳ + nhập (hàng năm trước: MISA để ở đầu kỳ, ERP có thể ghi là nhập) nên so tổng vào, rồi so xuất. */
