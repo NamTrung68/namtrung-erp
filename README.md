@@ -714,3 +714,12 @@ Kiểm thử: `supabase/tests/99u_v41.sql`, `tests/hoso.test.ts`.
 - Migration `0088_v90.sql`: chạy trên Supabase trước (hoặc ngay sau) khi đưa giao diện lên; chưa chạy thì bấm Lưu sẽ báo lỗi.
 - **Test:** `supabase/tests/99zzz_v90.sql`.
 
+
+## Bản 91 — Gỡ phiếu kẹt "chờ export" khi MISA đã ký (31/12/2026)
+
+- **Lỗi:** sale trả sửa → kế toán sửa và ký thẳng trên MISA → bấm "Gửi lại kế toán" → phiếu lên v2, ERP coi HĐ vừa ký là "nháp cũ" nên không nhận. Phiếu nằm mãi ở "Đã gửi — chờ export", không tạo / nạp nháp được, không có ô nhập mã tra cứu.
+- Dò MISA: phiếu chỉ tăng phiên bản, nội dung vẫn y như nháp đã gửi MISA (đơn vị mua, MST, địa chỉ, thanh toán, dòng hàng, tiền) → tự chuyển **Đã ký** kèm số HĐ, mã tra cứu.
+- Phiếu có sửa nội dung: kế toán mở phiếu, bấm **✓ Nhận HĐ đã phát hành** (hàm `out_misa_nhan_ky`). Bắt buộc đúng MST và tổng tiền; khác chỗ khác thì phải ghi lý do. Sai MST / tiền → xử lý điều chỉnh, thay thế trên MISA.
+- "Việc tiếp theo" của phiếu kẹt chỉ đúng việc phải làm, không còn bảo xuất file MISA.
+- Migration `0089_v91.sql`: chạy trên Supabase trước khi đưa giao diện lên; tự gỡ các phiếu đang kẹt có nội dung không đổi.
+- **Test:** `supabase/tests/99zzzz_v91.sql`, e2e tay `tests/e2e/v91.cjs`. Sửa `60_v7.sql` cố định ngày (trượt khi chạy từ 31/12/2026, chặn deploy).

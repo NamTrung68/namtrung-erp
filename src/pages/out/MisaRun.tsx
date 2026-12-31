@@ -84,6 +84,15 @@ export function MisaBox({ v, acc, onChanged }: { v: any; acc: boolean; onChanged
     const r = await misaCall<any>(action, body); done();
     if (action === 'sync') toast.ok(`Đã dò MISA: ${r.phat_hanh || 0} phát hành · ${r.con_nhap || 0} còn nháp${r.bi_xoa ? ` · ${r.bi_xoa} bị xóa trên web` : ''}`); else toast.ok(okMsg);
   });
+  // Bản 91: MISA đã ký nhưng phiếu chưa sang "Đã ký" (phiếu bị sửa / gửi lại sau nháp)
+  const ket = act?.trang_thai === 'da_phat_hanh' && !['da_ky', 'huy'].includes(v.status);
+  const nhanKy = () => run(async () => {
+    const ma = act.ma_tra_cuu ? null : await ask({ title: `Mã tra cứu của HĐ ${act.so_hd}`, input: { label: 'Mã tra cứu MISA', required: true }, ok: 'Tiếp' });
+    if (!act.ma_tra_cuu && ma === null) return;
+    const ly = await ask({ title: `Nhận HĐ ${act.so_hd} cho phiếu ${v.code}?`, message: 'Phiếu chuyển “Đã ký” và báo sale. Hãy mở HĐ trên MISA soát lại nội dung trước. Nếu phiếu đã sửa khác bản nháp thì phải ghi lý do.', input: { label: 'Lý do / ghi chú' }, ok: 'Nhận HĐ' });
+    if (ly === null) return;
+    await db.rpc('out_misa_nhan_ky', { p_hd: act.id, p_ly_do: ly || null, p_ma: ma }); done();
+  }, 'Đã nhận HĐ — phiếu sang “Đã ký”');
   const preview = () => run(async () => { const r = await misaCall<any>('preview', { invoice_id: v.id });
     if (!r.pdf) { toast.err('MISA trả bản xem không phải PDF'); return; }
     const bin = atob(r.data); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
@@ -106,6 +115,9 @@ export function MisaBox({ v, acc, onChanged }: { v: any; acc: boolean; onChanged
         <tr key={d.SortOrder} className="text-xs"><Td>{d.SortOrder}</Td><Td className="font-mono">{d.InventoryItemCode}</Td><Td className="min-w-[180px]">{d.Description}</Td><Td>{d.UnitName}</Td>
           <Td className="text-right">{num(d.Quantity, 2)}</Td><Td className="text-right">{money(d.UnitPrice)}</Td><Td className="text-right">{money(d.AmountOC)}</Td><Td>{d.VATRate}%</Td><Td className="text-right">{money(d.VATAmountOC)}</Td></tr>)}</Table>
       <div className="px-2 py-1 text-right text-xs">Tiền hàng <b>{money(shown.payload.TotalSaleAmountOC)}</b> · Thuế <b>{money(shown.payload.TotalVATAmountOC)}</b> · Tổng <b>{money(shown.payload.TotalAmountOC)}</b></div></div>}
+    {acc && ket && <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-2 py-2 text-xs text-amber-900">
+      <span className="flex-1">HĐ <b>{act.so_hd}</b>{act.ma_tra_cuu ? <> (mã tra cứu <b>{act.ma_tra_cuu}</b>)</> : ''} đã phát hành trên MISA nhưng phiếu chưa sang “Đã ký”. Không cần tạo hay nạp nháp nữa.</span>
+      <Button size="sm" variant="success" loading={busy} onClick={nhanKy}>✓ Nhận HĐ đã phát hành</Button></div>}
     {acc && on && <div className="mt-2 flex flex-wrap gap-2">
       {v.status === 'cho_nhap' && !act && !v.misa_at && <Button size="sm" variant="primary" onClick={() => setRunner({ recreate: false })}>⚡ Tạo nháp MISA</Button>}
       {v.status === 'cho_nhap' && !act && v.misa_at && <Button size="sm" loading={busy} onClick={() => run(async () => {

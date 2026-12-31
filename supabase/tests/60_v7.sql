@@ -26,9 +26,12 @@ select pg_temp.check((select (details->'buyer'->>'coef_pct')::numeric = 85 and (
 update public.settings set value = jsonb_set(value, '{buyer_kpi}', jsonb_build_object('enabled', true, 'orders', 4, 'share_pct', 30, 'profile_ids', jsonb_build_array((select id::text from public.profiles where email = 'b@nt.vn')))) where key = 'payroll';
 update public.profile_private set base_salary = 7000000 where profile_id = (select id from public.profiles where email = 'b@nt.vn');
 insert into public.profile_private(profile_id, base_salary) select id, 7000000 from public.profiles where email = 'b@nt.vn' on conflict do nothing;
+-- cố định "hôm nay" = 01/12/2026 (như 10_flows): chạy từ 31/12 trở đi thì lương theo công = 0 vì không còn ngày công nào chưa qua
+create or replace function app.vn_today() returns date language sql stable as $$ select date '2026-12-01' $$;
 select pg_temp.as_user('kt@nt.vn'); set role authenticated;
 select public.payroll_compute((select id from public.payroll_periods where month = '2026-12-01'));
 reset role;
+create or replace function app.vn_today() returns date language sql stable as $$ select (now() at time zone 'Asia/Ho_Chi_Minh')::date $$;
 select pg_temp.check((select (details->'buyer_kpi'->>'pct')::numeric = 50 and salary_by_days > 0 from public.payslips s join public.profiles p on p.id = s.profile_id where p.email = 'b@nt.vn' and s.period_id = (select id from public.payroll_periods where month = '2026-12-01')), 'KPI số đơn MH');
 update public.settings set value = jsonb_set(value, '{buyer_kpi,enabled}', 'false') where key = 'payroll';
 -- CSKH: 600.000 × 2% + 1.500.000 × 1% = 27.000 (đơn "Chưa phân công" không tính)
