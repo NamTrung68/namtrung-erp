@@ -50,6 +50,7 @@ export function TraCuu({ ma, className }: { ma: string; className?: string }) {
 }
 
 export function nextStep(v: any): [string, string] {
+  if (v.misa?.st === 'da_phat_hanh' && !['da_ky', 'huy'].includes(v.status)) return ['Kế toán', `MISA đã phát hành HĐ ${v.misa.so_hd || ''} — mở phiếu, bấm “Nhận HĐ đã phát hành”`];
   switch (v.status) {
     case 'soan': return ['Sale', 'gửi kế toán'];
     case 'cho_duyet_gia': return ['Quản lý', `duyệt giá${v.bien_max != null ? ` (biên ${(Number(v.bien_max) * 100).toFixed(1)}%)` : ''}`];
@@ -557,6 +558,7 @@ export function InvoiceDetail({ id, acc, onClose, onChanged }: { id: string; acc
   const { data: v, loading: vLoading, reload } = useLoad(() => db.from<any>('out_invoices').select(INV_SEL).eq('id', id).maybeSingle(), [id]);
   const { data: ev, reload: rev } = useLoad(() => db.from<any[]>('out_events').select('*').eq('invoice_id', id).order('at'), [id]);
   const { data: files, reload: rf } = useLoad(() => db.rpc<HdF[]>('out_files_list', { p_invoice: id }), [id]);
+  const { data: ph } = useLoad(() => db.from<any>('out_misa').select('trang_thai,so_hd').eq('invoice_id', id).eq('trang_thai', 'da_phat_hanh').limit(1).maybeSingle(), [id, v?.status]);
   const fl: HdF[] = files || []; const nhapV = fl.find(f => f.kind === 'nhap' && f.latest)?.version ?? null;
   const done = () => { reload(); rev(); rf(); onChanged(); };
   const go = (status: string, title: string, needNote = false, extra?: () => Promise<any>) => run(async () => {
@@ -586,8 +588,8 @@ export function InvoiceDetail({ id, acc, onClose, onChanged }: { id: string; acc
     {acc && ['cho_duyet_gia', 'cho_nhap', 'da_nhap', 'tra_sua', 'xac_nhan_ky'].includes(s) && <Button loading={busy} onClick={() => go('soan', 'Trả lại sale', true)}>Trả lại sale</Button>}
     {s !== 'da_ky' && s !== 'huy' && (acc || (mine && ['soan', 'cho_nhap', 'cho_duyet_gia'].includes(s) && !v.misa_at)) && <Button variant="danger" loading={busy} onClick={() => go('huy', 'Hủy phiếu (trả lại tồn cho dòng hàng)?', acc && !mine)}>Hủy</Button>}
   </>}>
-    {(() => { const [who, what] = nextStep({ ...v, nhap_v: nhapV, nhap_sent: !!fl.find(f => f.kind === 'nhap' && f.latest)?.sent_at }); return who && !(fl.length && ['da_nhap', 'xac_nhan_ky'].includes(s)) ? <div className={cx('mb-3 rounded-xl border px-3 py-2 text-sm', who === 'Sale' ? 'border-brand-200 bg-brand-50' : 'border-amber-200 bg-amber-50')}>
-      Việc tiếp theo — <b>{who}</b>: {what}{v.sua_sau_nhap && s === 'cho_nhap' ? <span className="ml-1 font-semibold text-red-700">(sửa sau nháp)</span> : null}</div> : null; })()}
+    {(() => { const [who, what] = nextStep({ ...v, misa: ph ? { st: ph.trang_thai, so_hd: ph.so_hd } : null, nhap_v: nhapV, nhap_sent: !!fl.find(f => f.kind === 'nhap' && f.latest)?.sent_at }); return who && !(!ph && fl.length && ['da_nhap', 'xac_nhan_ky'].includes(s)) ? <div className={cx('mb-3 rounded-xl border px-3 py-2 text-sm', who === 'Sale' ? 'border-brand-200 bg-brand-50' : 'border-amber-200 bg-amber-50')}>
+      Việc tiếp theo — <b>{who}</b>: {what}{v.sua_sau_nhap && s === 'cho_nhap' && !ph ? <span className="ml-1 font-semibold text-red-700">(sửa sau nháp)</span> : null}</div> : null; })()}
     <HdFilesSection v={v} files={fl} acc={acc} onChanged={done} />
     <MisaBox v={v} acc={acc} onChanged={done} />
     {s === 'da_ky' && v.ma_tra_cuu && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">Đã ký{v.so_hd ? <> HĐ số <b>{v.so_hd}</b></> : ''}{v.ngay_hd ? ' ngày ' + fmtDate(v.ngay_hd) : ''} · Mã tra cứu <TraCuu ma={v.ma_tra_cuu} /> <span className="text-xs text-emerald-700">bấm mã để xem HĐ</span> <KyBtn v={v} /></div>}
